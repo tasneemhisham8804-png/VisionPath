@@ -192,6 +192,27 @@ CREATE TABLE IF NOT EXISTS landmark_matches (
     is_correct            INTEGER CHECK (is_correct IN (0, 1))
 );
 
+-- Device status history (task list, Nov 26): one row at the start of a live session,
+-- then every [device_status] every_s, and one at the end. NULL = not known yet.
+-- uploaded_at stays NULL until the uploader (Abdelrahman) sends the row.
+CREATE TABLE IF NOT EXISTS device_status (
+    status_id      INTEGER PRIMARY KEY,
+    session_id     INTEGER REFERENCES sessions (session_id) ON DELETE SET NULL,
+    ts             TEXT    NOT NULL,
+    reason         TEXT    CHECK (reason IN ('start', 'every', 'end', 'now')),
+    internet       INTEGER CHECK (internet IN (0, 1)),        -- the backend answered
+    cpu_temp_c     REAL,
+    throttled      INTEGER CHECK (throttled IN (0, 1)),       -- the Pi slowed itself down
+    disk_free_mb   REAL,
+    camera_ok      INTEGER CHECK (camera_ok IN (0, 1)),
+    ultrasonic_ok  INTEGER CHECK (ultrasonic_ok IN (0, 1)),
+    detector_ok    INTEGER CHECK (detector_ok IN (0, 1)),
+    boot_check     TEXT,                                       -- result of the last boot health check
+    gps_fix        INTEGER CHECK (gps_fix IN (0, 1)),          -- waits for the GPS message format
+    battery_pct    INTEGER CHECK (battery_pct BETWEEN 0 AND 100),  -- waits for the battery message
+    uploaded_at    TEXT
+);
+
 -- Indexes on foreign keys and common lookups
 CREATE INDEX IF NOT EXISTS ix_obstacles_session ON obstacles (session_id);
 CREATE INDEX IF NOT EXISTS ix_faults_session    ON faults (session_id, detected_at);
@@ -205,3 +226,4 @@ CREATE INDEX IF NOT EXISTS ix_pm_session        ON performance_metrics (session_
 CREATE INDEX IF NOT EXISTS ix_place_route       ON place_memory (route_id);
 CREATE INDEX IF NOT EXISTS ix_lm_session        ON landmark_matches (session_id);
 CREATE INDEX IF NOT EXISTS ix_lm_place          ON landmark_matches (place_id);
+CREATE INDEX IF NOT EXISTS ix_status_ts        ON device_status (ts);

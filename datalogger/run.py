@@ -26,6 +26,7 @@ import time
 from pathlib import Path
 
 from datalogger.blackbox import BlackBox
+from datalogger.status import StatusRecorder
 from datalogger.config import (REPO_ROOT, ConfigError, datalogger_settings, latency_target_ms,
                                load_config, sub_endpoints)
 from datalogger.db import end_session, open_db, start_session
@@ -65,11 +66,26 @@ class Service:
                             fall_after_s=float(settings.get("fall_after_s", 10.0)))
         self.messages = 0
         self._last_flush = time.monotonic()
+        # device status history: live sessions only (replays, the gate and the tests stay as they were)
+        self.status = None
+        if source_kind == "live":
+            from datalogger.config import load_config
+            from datalogger.status import settings as status_settings
+            from qa.health import Health
+            try:
+                st = status_settings(load_config())
+            except Exception:                      # no config file: the defaults
+                st = status_settings(None)
+            self.health = Health()
+            self.status = StatusRecorder(self.conn, self.session_id, st, settings["db_path"], health=self.health)
+            self.status.tick()                     # the "start" row
 
     def handle(self, line: str):
         """One bus message. Returns the snapshot Path if it fired a trigger."""
         self.messages += 1
         self.logger.handle(line)        # first: the obstacle row exists before a near-miss snapshot links to it
+        if self.status is not None:
+            self.health.feed(line)
         return self.box.add(line)
 
     def tick(self) -> None:
@@ -77,10 +93,14 @@ class Service:
         if time.monotonic() - self._last_flush >= self.flush_interval_s:
             self.logger.flush()
             self._last_flush = time.monotonic()
+        if self.status is not None:
+            self.status.tick()
 
     def close(self) -> None:
         self.box.flush()                # a fall whose "after" part had not fully arrived is still saved
         self.logger.close()
+        if self.status is not None:
+            self.status.record("end")
         end_session(self.conn, self.session_id)
         self.conn.close()
 

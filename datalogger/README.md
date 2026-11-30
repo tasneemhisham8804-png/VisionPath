@@ -99,3 +99,22 @@ A snapshot is JSON Lines with one message per line, exactly as it was on the bus
 ## Fall black box
 
 A fall message (`fall_msg_type`, `fall_detected` until the new message formats are agreed) saves one file with the 10 s before the fall and the 10 s after it (Malak Ibrahim). The file is written once the "after" part has arrived, or when the session closes. Everything on the bus in those 20 s goes in, the IMU messages too. The seconds are in `config/visionpath.toml`, `[datalogger]`: `fall_before_s`, `fall_after_s`.
+
+## Device status history
+
+In a live session the datalogger also writes the device's status to the table `device_status`: a row when the session starts, then every `[device_status] every_s` (3600 s for now; Abdelrahman: 10 min to 1 h), and one at the end. Replays, the regression gate and the tests write none.
+
+```
+python -m datalogger.status          # the last 10 rows
+python -m datalogger.status --now    # write a row now and show it
+```
+
+| Column | From | Empty means |
+|---|---|---|
+| `internet` | can the backend be reached (`backend_host`, `backend_port`) | the backend address is not set yet |
+| `cpu_temp_c`, `throttled` | `/sys/class/thermal`, `vcgencmd get_throttled` | not on a Pi |
+| `disk_free_mb` | free space where the database is | |
+| `camera_ok`, `ultrasonic_ok`, `detector_ok` | the health watch: 1 sending, 0 stopped | not seen yet in this session |
+| `boot_check` | the last `python -m bootcheck` result | the boot check has not run |
+| `gps_fix`, `battery_pct` | waits for the GPS and battery message formats (Tasneem) | always, for now |
+| `uploaded_at` | filled by the uploader (Abdelrahman) | not sent yet |

@@ -60,3 +60,9 @@ esp32_baud = 115200
 esp32_heartbeat_s = 0              # how often the ESP32 sends a heartbeat (0 = not decided yet, Malak Emad)
 esp32_heartbeat_text = ""          # text in a heartbeat line ("" = any line counts)
 timeout_s = 5                      # how long to listen to each serial port
+
+[device_status]
+# Device status history (datalogger/status.py), written by the datalogger in live sessions.
+every_s = 3600                     # once an hour for now (Abdelrahman: 10 min to 1 h)
+backend_host = ""                  # the backend on Azure, to test the internet ("" = not set yet)
+backend_port = 443
