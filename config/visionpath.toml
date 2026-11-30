@@ -25,6 +25,9 @@ window_s = 30                      # black box keeps the last 30 s
 near_miss_ttc_s = 1.0              # track.ttc_s below this = near miss
 cooldown_s = 10                    # at most one snapshot of each kind per 10 s
 flush_interval_s = 1.0             # commit logged rows to the database every second
+fall_msg_type = "fall_detected"    # the fall detector's message (proposed until the new formats are agreed)
+fall_before_s = 10                 # a fall black box file keeps 10 s before the fall (Malak Ibrahim)
+fall_after_s = 10                  # and 10 s after it
 
 [familiar]
 # Fewer repeated alerts on a familiar route (landmarks/familiar.py). A landmark seen on an
@@ -42,3 +45,18 @@ answer_wait_s = 30                 # wait this long for "I'm okay" or a short pr
 attempts = 2                       # tries before the caregiver is told (1 or 2)
 quiet_hours = ""                   # e.g. "23:00-07:00": no new check in this time
 motion_timeout_s = 10              # no motion message for this long = signal lost, no new check
+
+[boot_check]
+# Boot health check (python -m bootcheck). Blank ports are reported as "not set":
+# fill them when the devices are connected to the Pi (Tasneem).
+camera = "depthai"                 # look for the OAK-D-Lite with depthai ("" = skip)
+hailo_device = "/dev/hailo0"       # the AI HAT+ device file
+imu_i2c_bus = 1                    # MPU-6050 on I2C bus 1
+imu_address = 0x68                 # its address (0x69 if AD0 is high)
+gps_port = ""                      # NEO-6M serial port, e.g. "/dev/serial0"
+gps_baud = 9600
+esp32_port = ""                    # ESP32 serial port, e.g. "/dev/ttyUSB0"
+esp32_baud = 115200
+esp32_heartbeat_s = 0              # how often the ESP32 sends a heartbeat (0 = not decided yet, Malak Emad)
+esp32_heartbeat_text = ""          # text in a heartbeat line ("" = any line counts)
+timeout_s = 5                      # how long to listen to each serial port

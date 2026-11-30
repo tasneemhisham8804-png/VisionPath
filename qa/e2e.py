@@ -35,7 +35,7 @@ from collections import Counter
 from pathlib import Path
 
 from dashboard.metrics import read_walk_results, session_rows
-from datalogger.blackbox import load_snapshot
+from datalogger.blackbox import load_snapshot, snapshot_types
 from datalogger.config import datalogger_settings, latency_target_ms, load_config
 from datalogger.db import mono_to_utc, session_clock
 from datalogger.report import latency_stats, verdict
@@ -336,10 +336,11 @@ def run_db(db: Path, session: int | None, cfg: dict) -> Steps:
             p = find_snapshot(Path(r["file_path"]), db, cfg)
             if p is not None:
                 found.append(p)
-                msgs = load_snapshot(p)
-                kinds.update(m.MSG_TYPE for m in msgs)
-                cams = [m for m in msgs if m.MSG_TYPE == "camera_frame"]
-                real = real or any(m.capture.value != "replay" for m in cams)
+                kinds.update(snapshot_types(p))          # any type: a fall file also holds IMU messages
+                with open(p, encoding="utf-8") as f:
+                    for line in f:
+                        if '"camera_frame"' in line and '"capture"' in line:
+                            real = real or json.loads(line).get("capture") != "replay"
         sensors = kinds["camera_frame"] > 0 and kinds["ultrasonic_reading"] > 0
         steps.add("Black box on the real sensors", bool(snaps) and len(found) == len(snaps) and sensors and real,
                   (f"{len(snaps)} snapshots, {len(found)} files found; camera frames {kinds['camera_frame']}, "

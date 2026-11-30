@@ -95,3 +95,7 @@ A snapshot is JSON Lines with one message per line, exactly as it was on the bus
 | `db.py` + `schema_sqlite.sql` | The 12 on-device tables and the session clock (t_mono_ns → UTC) |
 | `stub_stream.py` / `stub_publisher.py` | Fake sensor stream until the real sensors arrive (Week 8) |
 | `blackbox_demo.py` | Week 2 "done when" check |
+
+## Fall black box
+
+A fall message (`fall_msg_type`, `fall_detected` until the new message formats are agreed) saves one file with the 10 s before the fall and the 10 s after it (Malak Ibrahim). The file is written once the "after" part has arrived, or when the session closes. Everything on the bus in those 20 s goes in, the IMU messages too. The seconds are in `config/visionpath.toml`, `[datalogger]`: `fall_before_s`, `fall_after_s`.

@@ -59,7 +59,10 @@ class Service:
         self.box = BlackBox(settings["blackbox_dir"], conn=self.conn, session_id=self.session_id,
                             window_s=float(settings["window_s"]),
                             near_miss_ttc_s=float(settings["near_miss_ttc_s"]),
-                            cooldown_s=float(settings["cooldown_s"]))
+                            cooldown_s=float(settings["cooldown_s"]),
+                            fall_msg_type=str(settings.get("fall_msg_type", "fall_detected")),
+                            fall_before_s=float(settings.get("fall_before_s", 10.0)),
+                            fall_after_s=float(settings.get("fall_after_s", 10.0)))
         self.messages = 0
         self._last_flush = time.monotonic()
 
@@ -76,6 +79,7 @@ class Service:
             self._last_flush = time.monotonic()
 
     def close(self) -> None:
+        self.box.flush()                # a fall whose "after" part had not fully arrived is still saved
         self.logger.close()
         end_session(self.conn, self.session_id)
         self.conn.close()

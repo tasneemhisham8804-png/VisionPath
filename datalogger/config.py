@@ -40,6 +40,9 @@ DATALOGGER_DEFAULTS = {
     "near_miss_ttc_s": 1.0,
     "cooldown_s": 10.0,
     "flush_interval_s": 1.0,
+    "fall_msg_type": "fall_detected",
+    "fall_before_s": 10.0,
+    "fall_after_s": 10.0,
 }
 PATH_KEYS = ("db_path", "blackbox_dir")
 
