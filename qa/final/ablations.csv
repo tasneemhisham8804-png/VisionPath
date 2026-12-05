@@ -1,0 +1,6 @@
+﻿comparison,metric,better,full,ablated,n,owner,notes
+Fusion vs camera only,recall in darkness,higher,,,,Tasneem,
+Fusion vs ultrasonic only,recall,higher,,,,Tasneem,
+Depth confidence weighting on vs off,false alerts per 10 min,lower,,,,Tasneem,
+INT8 vs FP16 model,recall,higher,,,,Talal,and the latency in ms
+Familiar-route reduction on vs off,spoken alerts per walk,lower,,,,Yasmin,

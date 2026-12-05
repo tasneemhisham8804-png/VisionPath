@@ -9,7 +9,7 @@ from pathlib import Path
 
 from bootcheck.check import FAIL, as_json, demo_results, record_faults, run, verdict
 from datalogger.config import REPO_ROOT, ConfigError, datalogger_settings, load_config
-from datalogger.db import open_db, start_session, utc_now
+from datalogger.db import end_session, open_db, start_session, utc_now
 
 RESULT_FILE = REPO_ROOT / "data" / "boot_check.json"
 
@@ -41,17 +41,20 @@ def main(argv=None) -> int:
     out.write_text(json.dumps(as_json(results), indent=2), encoding="utf-8")
     print(f"Saved: {out}")
 
-    if args.record:
+    if args.record and any(r.status == FAIL for r in results):
+        # The check runs at boot, before the datalogger: its faults get a short session of their own,
+        # ended at once, so they never join a session left open by a crash (Week 11 telemetry check).
         dl = datalogger_settings(cfg)
         conn = open_db(dl["db_path"])
         try:
-            row = conn.execute("SELECT session_id FROM sessions WHERE ended_at IS NULL "
-                               "ORDER BY session_id DESC").fetchone()
-            session = row[0] if row else start_session(conn, user_id=int(dl["user_id"]))
+            session = start_session(conn, user_id=int(dl["user_id"]))
             n = record_faults(conn, session, results, utc_now())
+            end_session(conn, session)
         finally:
             conn.close()
         print(f"Faults saved in the database: {n} (session {session})")
+    elif args.record:
+        print("Faults saved in the database: 0 (nothing failed)")
     return 1 if result == FAIL else 0
 
 

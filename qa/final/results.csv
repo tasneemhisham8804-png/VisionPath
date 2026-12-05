@@ -1,0 +1,20 @@
+﻿id,successes,trials,events,hours,value,ci_low,ci_high,passed,evidence,notes
+R1,,,,,,,,,,"Alert latency (Tasneem): p95 <= 300 ms (240 fps video, 50 trials)"
+R2,,,,,,,,,,Hazard recall (Talal): >= 0.90 of high-risk hazards alerted before 2 m
+R3,,,,,,,,,,Unknown obstacles (Talal): >= 27 of 30 out-of-class trials at 1-3 m
+R4,,,,,,,,,,False alerts (Yasmin): <= 2 per 10 min of walking
+R5,,,,,,,,,,"Fail-safe independence (Malak Emad): buzzer with the pipeline killed, the Pi frozen and off"
+R6a,,,,,,,,,,Fall recall (Malak Ibrahim): >= 0.95 of simulated falls
+R6b,,,,,,,,,,False fall dispatches (Malak Ibrahim): <= 1 per 8 h of daily activity
+R7a,,,,,,,,,,Emergency delivery time (Abdelrahman): caregiver alerted <= 30 s with network
+R7b,,,,,,,,,,Silent failures (Abdelrahman): 0 in 100 dispatch trials
+R8,,,,,,,,,,Battery life (Malak Emad): >= 8 h typical use
+R9,,,,,,,,,,Thermal (Malak Emad): no throttling in a 2 h outdoor soak
+R10,,,,,,,,,,Indoor drift (Mariam): <= 5% of distance walked
+R11,,,,,,,,,,Privacy (Abdelrahman): no raw video leaves the device
+R12a,,,,,,,,,,Soak (Tasneem): 30 min soak with no crash
+R12b,,,,,,,,,,Clean boots (Tasneem): 10 of 10 clean boots after hard power pulls
+R14,,,,,,,,,,Voice (Mostafa): >= 0.90 command accuracy in street noise
+R15,,,,,,,,,,Worn mass (Malak Emad): <= 1.2 kg
+R16,,,,,,,,,,Dust and splash (Malak Emad): works after light rain and dust
+R17,,,,,,,,,,"Sensor coverage (Malak Emad, Talal): every high-risk class covered by >= 1 sensor"

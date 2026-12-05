@@ -24,6 +24,12 @@ Table core.caregivers [headercolor: #9E9E9E] {
   Note: 'Reference only — full table in core schema'
 }
 
+Table core.devices [headercolor: #9E9E9E] {
+  device_id int [pk, note: 'defined in core schema']
+  serial_number varchar(50)
+  Note: 'Reference only — full table in core schema'
+}
+
 // =========================================================
 // Schema 2: ai — walking, detection and alerts
 // =========================================================
@@ -253,6 +259,30 @@ Table ai.daily_summary {
   }
 }
 
+Table ai.device_status {
+  status_id bigint [pk, increment]
+  device_id int [not null, ref: > core.devices.device_id]
+  session_id bigint [ref: > ai.sessions.session_id, note: 'NULL = outside a walk']
+  ts datetimeoffset [not null, note: 'when the Pi wrote it']
+  reason varchar(5) [not null, note: 'start / every / end / now']
+  internet bit [note: 'the backend answered']
+  cpu_temp_c real
+  throttled bit [note: 'the Pi slowed itself down']
+  disk_free_mb real
+  camera_ok bit [note: '1 sending / 0 stopped / NULL not seen']
+  ultrasonic_ok bit
+  detector_ok bit
+  boot_check varchar(40) [note: 'PASS / FAIL / PASS (some devices not checked yet)']
+  gps_fix bit
+  battery_pct smallint
+  received_at datetimeoffset [default: `SYSDATETIMEOFFSET()`]
+
+  indexes {
+    (device_id, ts) [unique, note: 'the same row uploaded twice is refused']
+  }
+  Note: 'Uploaded from the Pi. Last row per device: view ai.v_device_last_status'
+}
+
 // =========================================================
 // Groups
 // =========================================================
@@ -260,6 +290,7 @@ Table ai.daily_summary {
 TableGroup core_reference [color: #9E9E9E] {
   core.users
   core.caregivers
+  core.devices
 }
 
 TableGroup ai_schema [color: #E07A5F] {
@@ -277,4 +308,5 @@ TableGroup ai_schema [color: #E07A5F] {
   ai.place_memory
   ai.landmark_matches
   ai.daily_summary
+  ai.device_status
 }

@@ -195,3 +195,71 @@ python -m qa.progress --demo   # made-up rounds, in a temporary folder
 
 Round 3 of the benchmark routes goes through the walk test report like rounds 1 and 2 (`python -m qa.walk_report FOLDER --round r3`). Then `qa.progress` draws the same routes across Week 5, Week 8 and Week 10: recall (R2), false alerts per 10 min (R4), p95 latency (R1) and collisions, with the targets as dashed lines. All the routes together are the bold line. Hover a point to see its value.
 
+
+## Telemetry check (Week 11)
+
+```
+python -m qa.anomalies --db D:\GRADUATION\pi_data\visionpath.db                    # every session
+python -m qa.anomalies --db D:\GRADUATION\pi_data\visionpath.db --recordings D:\GRADUATION\pi_data\blackbox
+python -m qa.anomalies --demo                                                      # a made-up database with problems in it
+```
+
+Copy the database from the Pi with the datalogger stopped (Pi guide, step 7). The check only reads it, and writes `anomalies.md` next to it. Each finding is **high** (look at it before the next walk), **medium** (this week) or **info**:
+
+| Looks at | Finds |
+|---|---|
+| Sessions | a session that never ended (power cut or crash), a session over 12 h (clock?), a boot check that failed |
+| Speed | a stage with p95 over the target (high), single messages over 1 s (medium) |
+| Silences | in the database: no detector result (one per camera frame) for over 1 s; with `--recordings`: the camera, the ultrasonic sensor or the detector quiet for longer than the degraded modes table allows, found by the health watch. Over 5 s is high |
+| Faults | a fault that never recovered, 3 faults within one minute |
+| Device status | throttled or 80 C (high), a module stopped (not counted in the "end" row: the modules stop before the datalogger), boot check FAIL (high), under 500 MB free, no internet 3 rows in a row, battery at 15% or down by 20 points within an hour |
+| Black box | more than 3 near misses per 10 minutes: real, or false alerts? |
+| Wellbeing | the caregiver was told: mark it in the wellbeing field report |
+
+Exit code 1 when something is high. `bootcheck --record` now gives its faults a short session of its own, ended at once, so a boot never looks like a crash.
+
+## Wellbeing check in the field (Week 11)
+
+```
+python -m qa.wellbeing_field --sheet D:\GRADUATION\wellbeing_field --db D:\GRADUATION\pi_data\visionpath.db
+python -m qa.wellbeing_field D:\GRADUATION\wellbeing_field --db D:\GRADUATION\pi_data\visionpath.db
+python -m qa.wellbeing_field --demo
+```
+
+`--sheet` writes `wellbeing_alarms.csv`: one line per escalation (the caregiver was told), in Cairo time. Run it again after more walks: new lines are added and what you typed is kept. Fill:
+
+| Column | What to type |
+|---|---|
+| truth | `real` (the user needed help, or could not answer for a real reason) or `false` (the user was fine). حقيقي / غلط also work |
+| arrived | `yes` or `no`: did the caregiver's phone get it? `no` is a silent failure |
+| notified_at | the time the caregiver's phone rang, `14:03:22` (read from the database instead when the uploader fills it) |
+| acknowledged_at | the time the caregiver tapped "I've seen it" |
+
+The report: hours of use (every session except replays), the questions and how they ended, **false alarms per 8 h with an exact 95% interval** (Poisson; the R6 reference for falls is 1 per 8 h), **seconds to the caregiver's phone** (R7: 30 s or less, zero silent failures) and seconds until acknowledged. Saved as `report.md` in the folder.
+
+## Final evaluation report (Week 12)
+
+```
+python -m qa.final_report
+python -m qa.final_report --user-test D:\GRADUATION\user_test --wellbeing D:\GRADUATION\wellbeing_field --db D:\GRADUATION\pi_data\visionpath.db
+python -m qa.final_report --demo
+```
+
+Every TDR requirement (R1 to R17; R6, R7 and R12 in two parts) in one table, with its number, its 95% interval and a status, written to `qa/final/report.md`:
+
+| Status | Means |
+|---|---|
+| MET | the number meets the target (and its interval stays on the right side) |
+| MET (CI crosses) | the number meets the target, but its 95% interval reaches past it: more trials would settle it |
+| NOT MET | the number misses the target |
+| NO DATA | nothing typed yet |
+
+Where the numbers come from:
+
+- **R2 and R4**: `dashboard/walk_results.csv`, the newest route round with numbers (the "All" row, or the routes added up). R1 too, from the device log, until Tasneem's 240 fps video number is typed.
+- **R13**: the user test folder, the same analysis as `python -m qa.user_test`. The final report is stricter: when the SUS interval reaches below 68 it says MET (CI crosses).
+- **Everything else**: `qa/final/results.csv`, one line per requirement, typed by its owner: `successes` and `trials` (a proportion, Wilson interval), `events` and `hours` (a rate, exact Poisson interval), `value` with `ci_low` and `ci_high` if they have them, or `passed` (yes / no). A filled line wins over the walk results.
+- **Ablations**: `qa/final/ablations.csv`, the full system against the system with one part switched off (fusion against camera only, INT8 against FP16, the familiar-route reduction on and off...). `better` says whether higher or lower is better; the report says whether the part helps.
+- **Wellbeing in the field** and the **QA matrix** summary are added at the end.
+
+The intervals (`qa/stats.py`): Wilson for proportions, exact (Garwood) Poisson for rates, t for means, as the TDR asks: "R4 and R6 are reported as rates with exposure time, not as counts. All small-sample results carry 95% confidence intervals."

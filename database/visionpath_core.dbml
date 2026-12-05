@@ -90,6 +90,22 @@ Table core.devices {
   registered_at datetimeoffset [default: `SYSDATETIMEOFFSET()`]
 }
 
+Table core.user_settings {
+  user_id int [pk, ref: - core.users.user_id, note: 'one row per user']
+  warning_distance_m decimal(3,1) [note: '0.5 - 5.0 m; NULL = device default']
+
+  // safe zone: one circle (centre + radius), assumed until the shape is confirmed
+  safe_zone_enabled bit [not null, default: 0]
+  safe_zone_lat float
+  safe_zone_lon float
+  safe_zone_radius_m int [note: '50 - 10000 m']
+
+  updated_at datetimeoffset [default: `SYSDATETIMEOFFSET()`]
+  updated_by int [ref: > core.caregivers.caregiver_id, note: 'caregiver who last changed a setting']
+
+  Note: 'Settings core.users does not hold. All settings in one row: view core.v_user_settings'
+}
+
 // =========================================================
 // Group
 // =========================================================
@@ -102,4 +118,5 @@ TableGroup core_schema [color: #2E86AB] {
   core.user_caregivers
   core.emergency_contacts
   core.devices
+  core.user_settings
 }

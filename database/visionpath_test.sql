@@ -1,12 +1,18 @@
 ﻿/* =====================================================================
-   VisionPath — TEST script for SQL Server   v2
-   Run this AFTER visionpath_sqlserver.sql (v2) has run successfully.
+   VisionPath — TEST script for Azure SQL Database and SQL Server   v2.2
+   Run this AFTER visionpath_sqlserver.sql (v2.2) has run successfully,
+   in the same database (VisionPath in the database box, not master).
    Safe to run more than once (Part 0 removes the old test data first).
 
    Results tab  -> the SELECT tables (Parts 2 and 4)
    Messages tab -> OK / FAIL lines (Parts 1 and 3)
    ===================================================================== */
-USE VisionPath;
+DECLARE @db SYSNAME = DB_NAME();
+IF @db IN (N'master', N'tempdb', N'model', N'msdb')
+BEGIN
+    RAISERROR(N'STOP: you are connected to the %s database. Choose VisionPath in the database box at the top of the query window, then run again.', 16, 1, @db);
+    SET NOEXEC ON;   -- the rest of the file is skipped (switched back on at the very end)
+END
 GO
 SET NOCOUNT ON;
 
@@ -19,7 +25,7 @@ DELETE FROM core.caregivers WHERE email = 'caregiver.test@example.com';
 DELETE FROM core.devices    WHERE serial_number = 'VP-TEST-0001';
 
 /* ---------------------------------------------------------------------
-   PART 1: insert one full example in all 21 tables
+   PART 1: insert one full example in all 23 tables
    --------------------------------------------------------------------- */
 DECLARE @ar  INT = (SELECT language_id FROM core.languages WHERE code = 'ar-EG');
 DECLARE @now DATETIMEOFFSET(3) = SYSDATETIMEOFFSET();
@@ -52,11 +58,25 @@ VALUES (@user, N'الإسعاف', '123', 2, 1);
 
 INSERT INTO core.devices (user_id, serial_number, hw_version, fw_version)
 VALUES (@user, 'VP-TEST-0001', 'v1', '0.1.0');
+DECLARE @device INT = SCOPE_IDENTITY();
+
+-- core: the new settings (the others are in core.users above); safe zone = 300 m around home
+INSERT INTO core.user_settings (user_id, warning_distance_m, safe_zone_enabled,
+                                safe_zone_lat, safe_zone_lon, safe_zone_radius_m, updated_by)
+VALUES (@user, 2.0, 1, 30.0440, 31.2350, 300, @cg);
 
 -- ai: walk session (started 20 minutes ago)
 INSERT INTO ai.sessions (user_id, started_at, monotonic_start_s, git_commit, start_battery_pct)
 VALUES (@user, @start, 1234.567, 'abc1234', 95);
 DECLARE @session BIGINT = SCOPE_IDENTITY();
+
+-- ai: device status from the Pi: one row outside a walk (2 hours ago), then the walk's start and end
+INSERT INTO ai.device_status (device_id, session_id, ts, reason, internet, cpu_temp_c, throttled, disk_free_mb,
+                              camera_ok, ultrasonic_ok, detector_ok, boot_check, gps_fix, battery_pct)
+VALUES (@device, NULL,     DATEADD(HOUR, -2, @now), 'now',   0, 45.0, 0, 21050, NULL, NULL, NULL,
+        'PASS (some devices not checked yet)', NULL, NULL),
+       (@device, @session, @start,                  'start', 1, 52.1, 0, 21000, 1, 1, 1, 'PASS', 1, 95),
+       (@device, @session, @now,                    'end',   1, 61.4, 0, 20950, 1, 1, 1, 'PASS', 1, 88);
 
 -- ai: an obstacle (near miss: ttc < 1 s)
 INSERT INTO ai.obstacles (session_id, track_id, class, confidence, source, distance_m, direction,
@@ -151,7 +171,7 @@ WHERE session_id = @session;
 DECLARE @day DATE = CAST(@start AT TIME ZONE 'Egypt Standard Time' AS DATE);
 EXEC ai.usp_build_daily_summary @day = @day;
 
-PRINT N'PART 1 OK: sample data inserted in all 21 tables.';
+PRINT N'PART 1 OK: sample data inserted in all 23 tables.';
 
 /* ---------------------------------------------------------------------
    PART 2: read the data back through the relations
@@ -208,6 +228,21 @@ ORDER BY p.order_in_route;
 --     emergencies 2, cancelled 1, wellbeing 2, escalations 1, faults 1, min battery 88,
 --     last location 30.0444 / 31.2357
 SELECT * FROM ai.daily_summary WHERE user_id = @user;
+
+-- 2g) every setting of the user in one row — expected: ar-EG, speech normal, interval 15,
+--     quiet 23:00 - 07:00, warning 2.0 m, safe zone on, 300 m around 30.0440 / 31.2350
+SELECT * FROM core.v_user_settings WHERE user_id = @user;
+
+-- 2h) device status history, newest first — expected 3 rows: end, start, now
+SELECT d.serial_number, s.ts, s.reason, s.session_id, s.internet, s.cpu_temp_c,
+       s.camera_ok, s.boot_check, s.gps_fix, s.battery_pct
+FROM ai.device_status AS s
+JOIN core.devices     AS d ON d.device_id = s.device_id
+WHERE s.device_id = @device
+ORDER BY s.ts DESC;
+
+-- 2i) the last status of the device — expected: reason end, battery 88, minutes_ago 0
+SELECT * FROM ai.v_device_last_status WHERE device_id = @device;
 
 /* ---------------------------------------------------------------------
    PART 3: bad data MUST be rejected (every line should say OK)
@@ -272,6 +307,42 @@ BEGIN TRY
 END TRY
 BEGIN CATCH PRINT N'OK: duplicate chroma_id rejected'; END CATCH;
 
+BEGIN TRY
+    INSERT INTO ai.device_status (device_id, ts, reason) VALUES (@device, @now, 'end');
+    PRINT N'FAIL: the same status row was uploaded twice';
+END TRY
+BEGIN CATCH PRINT N'OK: the same status row uploaded twice is rejected (no duplicates)'; END CATCH;
+
+BEGIN TRY
+    INSERT INTO ai.device_status (device_id, ts, reason) VALUES (@device, DATEADD(SECOND, 1, @now), 'hour');
+    PRINT N'FAIL: status reason ''hour'' was accepted';
+END TRY
+BEGIN CATCH PRINT N'OK: status reason must be start / every / end / now'; END CATCH;
+
+BEGIN TRY
+    INSERT INTO ai.device_status (device_id, ts, reason, battery_pct) VALUES (@device, DATEADD(SECOND, 2, @now), 'now', 120);
+    PRINT N'FAIL: device battery 120% was accepted';
+END TRY
+BEGIN CATCH PRINT N'OK: device battery 120% rejected'; END CATCH;
+
+BEGIN TRY
+    INSERT INTO core.user_settings (user_id) VALUES (@user);
+    PRINT N'FAIL: a second settings row for the same user was accepted';
+END TRY
+BEGIN CATCH PRINT N'OK: one settings row per user'; END CATCH;
+
+BEGIN TRY
+    UPDATE core.user_settings SET warning_distance_m = 9 WHERE user_id = @user;
+    PRINT N'FAIL: warning distance 9 m was accepted';
+END TRY
+BEGIN CATCH PRINT N'OK: warning distance must be 0.5 - 5 m'; END CATCH;
+
+BEGIN TRY
+    UPDATE core.user_settings SET safe_zone_lat = NULL WHERE user_id = @user;
+    PRINT N'FAIL: a safe zone switched on without its centre was accepted';
+END TRY
+BEGIN CATCH PRINT N'OK: a safe zone that is on needs its centre and radius'; END CATCH;
+
 PRINT N'PART 3 done.';
 GO
 
@@ -298,8 +369,14 @@ BEGIN
         (SELECT COUNT(*) FROM ai.routes               WHERE user_id = @u) AS routes_left,
         (SELECT COUNT(*) FROM ai.place_memory WHERE chroma_id LIKE 'chroma-test-%')             AS places_left,
         (SELECT COUNT(*) FROM ai.blackbox_snapshots WHERE file_path LIKE N'/data/blackbox/test_%') AS blackbox_left,
-        (SELECT COUNT(*) FROM core.devices WHERE serial_number = 'VP-TEST-0001' AND user_id IS NOT NULL) AS device_still_linked;
+        (SELECT COUNT(*) FROM core.devices WHERE serial_number = 'VP-TEST-0001' AND user_id IS NOT NULL) AS device_still_linked,
+        (SELECT COUNT(*) FROM core.user_settings      WHERE user_id = @u) AS settings_left,
+        (SELECT COUNT(*) FROM ai.device_status AS s JOIN core.devices AS d ON d.device_id = s.device_id
+            WHERE d.serial_number = 'VP-TEST-0001' AND s.reason IN ('start', 'every', 'end')) AS walk_status_left;
 
     PRINT N'PART 4 done: check that every number in the result is 0.';
 END
+GO
+
+SET NOEXEC OFF;   -- back to normal (matters only if the master check above stopped the file)
 GO

@@ -1,37 +1,48 @@
 ﻿/* =====================================================================
-   VisionPath — Full database script for SQL Server (T-SQL)   v2.1 (aligned with data contract 1.0.0)
-   Run in SSMS: open this file, then press Execute (F5).
+   VisionPath — Full database script for Azure SQL Database and SQL Server (T-SQL)
+   v2.2 (aligned with data contract 1.0.0)
 
-   Schema 1: core -> people, accounts and settings (from the app)   7 tables
-   Schema 2: ai   -> data produced by the wearable and the AI      14 tables
+   Schema 1: core -> people, accounts and settings (from the app)    8 tables
+   Schema 2: ai   -> data produced by the wearable and the AI       15 tables
+   + 2 views: core.v_user_settings, ai.v_device_last_status
 
-   Upgrading from v1? Delete the old VisionPath database first
-   (Object Explorer > right-click VisionPath > Delete > tick
-   "Close existing connections"), or uncomment the RESET block below.
+   This file does NOT create the database and has no USE line, because
+   Azure SQL Database allows neither. It builds everything inside the
+   database you are connected to:
+     Azure:  create the database "VisionPath" in the Azure portal, connect
+             to the server in SSMS, choose VisionPath in the database box
+             at the top of the query window, then Execute (F5).
+     Laptop: run  CREATE DATABASE VisionPath;  once in a new query,
+             choose VisionPath in the database box, then Execute (F5).
+   If the database box says master, the script stops and says so.
+
+   Run it on an EMPTY database. To rebuild, uncomment the RESET block below.
    ===================================================================== */
 
 -- =====================================================================
--- 0) Database
+-- 0) Stop if this is not the VisionPath database
 -- =====================================================================
-IF DB_ID(N'VisionPath') IS NULL
-    CREATE DATABASE VisionPath;
-GO
-
-USE VisionPath;
+DECLARE @db SYSNAME = DB_NAME();
+IF @db IN (N'master', N'tempdb', N'model', N'msdb')
+BEGIN
+    RAISERROR(N'STOP: you are connected to the %s database. Choose VisionPath in the database box at the top of the query window, then run again. Nothing was created.', 16, 1, @db);
+    SET NOEXEC ON;   -- the rest of the file is skipped (switched back on at the very end)
+END
 GO
 
 -- =====================================================================
 -- (Optional) RESET — uncomment ONLY to wipe everything and rebuild.
--- WARNING: this deletes all tables and all data (v1 or v2).
+-- WARNING: this deletes all tables and all data.
 -- =====================================================================
 /*
+DROP VIEW IF EXISTS core.v_user_settings, ai.v_device_last_status;
 DROP PROCEDURE IF EXISTS core.usp_delete_user_data;
 DROP PROCEDURE IF EXISTS ai.usp_build_daily_summary;
-DROP TABLE IF EXISTS ai.daily_summary, ai.landmark_matches, ai.place_memory, ai.routes,
+DROP TABLE IF EXISTS ai.device_status, ai.daily_summary, ai.landmark_matches, ai.place_memory, ai.routes,
                      ai.performance_metrics, ai.blackbox_snapshots, ai.call_attempts,
                      ai.wellbeing_checks, ai.alerts, ai.emergency_events, ai.faults,
                      ai.location_logs, ai.obstacles, ai.sessions;
-DROP TABLE IF EXISTS core.caregiver_devices, core.user_caregivers,
+DROP TABLE IF EXISTS core.user_settings, core.caregiver_devices, core.user_caregivers,
                      core.emergency_contacts, core.devices,
                      core.caregivers, core.users, core.languages;
 GO
@@ -160,6 +171,36 @@ CREATE TABLE core.devices (
     CONSTRAINT UQ_devices_serial UNIQUE (serial_number),
     CONSTRAINT FK_devices_user FOREIGN KEY (user_id)
         REFERENCES core.users (user_id) ON DELETE SET NULL  -- device can be reassigned
+);
+GO
+
+/* Settings changed from the app that core.users does not hold.
+   The others stay in core.users (language, speech_rate, haptic_strength,
+   wellbeing_interval_min, quiet hours). Read ALL settings in one go from
+   the view core.v_user_settings. NULL = the device uses its own default.
+   The backend sets updated_at / updated_by whenever it saves any setting. */
+CREATE TABLE core.user_settings (
+    user_id             INT               NOT NULL,
+    warning_distance_m  DECIMAL(3,1)      NULL,   -- warn about obstacles closer than this (0.5 - 5.0 m)
+    -- safe zone: one circle (centre + radius), assumed until the shape is confirmed
+    safe_zone_enabled   BIT               NOT NULL CONSTRAINT DF_us_zone_enabled DEFAULT (0),
+    safe_zone_lat       FLOAT             NULL,
+    safe_zone_lon       FLOAT             NULL,
+    safe_zone_radius_m  INT               NULL,   -- 50 - 10000 m
+    updated_at          DATETIMEOFFSET(3) NOT NULL CONSTRAINT DF_us_updated DEFAULT (SYSDATETIMEOFFSET()),
+    updated_by          INT               NULL,   -- caregiver who last changed a setting (NULL = user / setup)
+    CONSTRAINT PK_user_settings PRIMARY KEY (user_id),   -- one row per user
+    CONSTRAINT FK_us_user FOREIGN KEY (user_id)
+        REFERENCES core.users (user_id) ON DELETE CASCADE,
+    CONSTRAINT FK_us_caregiver FOREIGN KEY (updated_by)
+        REFERENCES core.caregivers (caregiver_id) ON DELETE SET NULL,
+    CONSTRAINT CK_us_warning   CHECK (warning_distance_m BETWEEN 0.5 AND 5.0),
+    CONSTRAINT CK_us_zone_lat  CHECK (safe_zone_lat BETWEEN -90 AND 90),
+    CONSTRAINT CK_us_zone_lon  CHECK (safe_zone_lon BETWEEN -180 AND 180),
+    CONSTRAINT CK_us_zone_r    CHECK (safe_zone_radius_m BETWEEN 50 AND 10000),
+    CONSTRAINT CK_us_zone_full CHECK (safe_zone_enabled = 0
+                                   OR (safe_zone_lat IS NOT NULL AND safe_zone_lon IS NOT NULL
+                                       AND safe_zone_radius_m IS NOT NULL))
 );
 GO
 
@@ -479,6 +520,38 @@ CREATE TABLE ai.daily_summary (
 );
 GO
 
+/* Device status history, uploaded from the Pi (its device_status table).
+   A row at the start of a walk, every [device_status] every_s, and at the end.
+   UNIQUE (device_id, ts): the same row uploaded twice is refused, so a retry
+   after a lost answer cannot make duplicates. NULL = not known on the device. */
+CREATE TABLE ai.device_status (
+    status_id      BIGINT IDENTITY(1,1) NOT NULL,
+    device_id      INT                  NOT NULL,
+    session_id     BIGINT               NULL,      -- the walk it was written in (NULL = outside a walk)
+    ts             DATETIMEOFFSET(3)    NOT NULL,  -- when the Pi wrote it
+    reason         VARCHAR(5)           NOT NULL,  -- start / every / end / now
+    internet       BIT                  NULL,      -- the backend answered
+    cpu_temp_c     REAL                 NULL,
+    throttled      BIT                  NULL,      -- the Pi slowed itself down (heat / low voltage)
+    disk_free_mb   REAL                 NULL,
+    camera_ok      BIT                  NULL,      -- 1 sending / 0 stopped / NULL not seen
+    ultrasonic_ok  BIT                  NULL,
+    detector_ok    BIT                  NULL,
+    boot_check     VARCHAR(40)          NULL,      -- PASS / FAIL / PASS (some devices not checked yet)
+    gps_fix        BIT                  NULL,
+    battery_pct    SMALLINT             NULL,
+    received_at    DATETIMEOFFSET(3)    NOT NULL CONSTRAINT DF_dst_received DEFAULT (SYSDATETIMEOFFSET()),
+    CONSTRAINT PK_device_status PRIMARY KEY (status_id),
+    CONSTRAINT UQ_dst_device_ts UNIQUE (device_id, ts),
+    CONSTRAINT FK_dst_device FOREIGN KEY (device_id)
+        REFERENCES core.devices (device_id) ON DELETE CASCADE,
+    CONSTRAINT FK_dst_session FOREIGN KEY (session_id)
+        REFERENCES ai.sessions (session_id) ON DELETE SET NULL,
+    CONSTRAINT CK_dst_reason  CHECK (reason IN ('start', 'every', 'end', 'now')),
+    CONSTRAINT CK_dst_battery CHECK (battery_pct BETWEEN 0 AND 100)
+);
+GO
+
 -- =====================================================================
 -- 2) Indexes (SQL Server does NOT index foreign keys automatically)
 -- =====================================================================
@@ -516,6 +589,57 @@ CREATE INDEX IX_routes_user         ON ai.routes (user_id);
 CREATE INDEX IX_place_route         ON ai.place_memory (route_id);
 CREATE INDEX IX_lm_session          ON ai.landmark_matches (session_id);
 CREATE INDEX IX_lm_place            ON ai.landmark_matches (place_id);
+CREATE INDEX IX_us_updated_by       ON core.user_settings (updated_by);
+CREATE INDEX IX_dst_session         ON ai.device_status (session_id);
+GO
+
+-- =====================================================================
+-- 2b) Views
+-- =====================================================================
+
+-- Every setting of a user in one row (core.users + core.user_settings).
+-- The app and the Pi read this; NULL = use the device default.
+CREATE OR ALTER VIEW core.v_user_settings AS
+SELECT u.user_id,
+       l.code                   AS language_code,
+       u.speech_rate,
+       u.haptic_strength,
+       u.walking_pace,
+       u.height_cm,
+       u.wellbeing_interval_min,
+       u.quiet_hours_start,
+       u.quiet_hours_end,
+       u.location_sharing_paused,
+       s.warning_distance_m,
+       CAST(COALESCE(s.safe_zone_enabled, 0) AS BIT) AS safe_zone_enabled,
+       s.safe_zone_lat,
+       s.safe_zone_lon,
+       s.safe_zone_radius_m,
+       s.updated_at,
+       s.updated_by
+FROM core.users                AS u
+LEFT JOIN core.languages       AS l ON l.language_id = u.language_id
+LEFT JOIN core.user_settings   AS s ON s.user_id     = u.user_id;
+GO
+
+-- The last status of every device. minutes_ago = how old that reading is.
+-- Rows arrive in batches, so "is it on right now" comes from Firebase, not from here.
+CREATE OR ALTER VIEW ai.v_device_last_status AS
+SELECT d.device_id,
+       d.serial_number,
+       d.user_id,
+       s.ts                                        AS last_status_at,
+       DATEDIFF(MINUTE, s.ts, SYSDATETIMEOFFSET()) AS minutes_ago,
+       s.reason, s.internet, s.gps_fix, s.battery_pct, s.cpu_temp_c, s.throttled,
+       s.disk_free_mb, s.camera_ok, s.ultrasonic_ok, s.detector_ok, s.boot_check, s.received_at
+FROM core.devices AS d
+OUTER APPLY (
+    SELECT TOP 1 x.ts, x.reason, x.internet, x.gps_fix, x.battery_pct, x.cpu_temp_c, x.throttled,
+                 x.disk_free_mb, x.camera_ok, x.ultrasonic_ok, x.detector_ok, x.boot_check, x.received_at
+    FROM ai.device_status AS x
+    WHERE x.device_id = d.device_id
+    ORDER BY x.ts DESC
+) AS s;
 GO
 
 -- =====================================================================
@@ -532,6 +656,7 @@ GO
 --      DECLARE @yesterday DATE = CAST(DATEADD(DAY, -1, SYSDATETIMEOFFSET() AT TIME ZONE 'Egypt Standard Time') AS DATE);
 --      EXEC ai.usp_build_daily_summary @day = @yesterday;
 --    Safe to run twice for the same day (it rebuilds that day).
+--    Azure SQL Database has no SQL Agent: the backend calls this once a day.
 -- =====================================================================
 CREATE OR ALTER PROCEDURE ai.usp_build_daily_summary
     @day DATE
@@ -622,6 +747,11 @@ BEGIN
 
         DELETE FROM ai.wellbeing_checks WHERE user_id = @user_id;
 
+        -- device status written during their walks (the device itself stays)
+        DELETE d FROM ai.device_status AS d
+        JOIN ai.sessions AS s ON s.session_id = d.session_id
+        WHERE s.user_id = @user_id;
+
         -- emergencies (call_attempts cascade)
         DELETE FROM ai.emergency_events WHERE user_id = @user_id;
 
@@ -631,7 +761,7 @@ BEGIN
         -- routes (place_memory cascades)
         DELETE FROM ai.routes WHERE user_id = @user_id;
 
-        -- the user (emergency_contacts, user_caregivers, daily_summary cascade; devices -> NULL)
+        -- the user (emergency_contacts, user_caregivers, user_settings, daily_summary cascade; devices -> NULL)
         DELETE FROM core.users WHERE user_id = @user_id;
 
         COMMIT TRANSACTION;
@@ -643,5 +773,8 @@ BEGIN
 END;
 GO
 
-PRINT 'VisionPath v2 database created successfully (7 core + 14 ai tables).';
+PRINT 'VisionPath v2.2 database created successfully (8 core + 15 ai tables, 2 views).';
+GO
+
+SET NOEXEC OFF;   -- back to normal (matters only if the master check above stopped the file)
 GO
