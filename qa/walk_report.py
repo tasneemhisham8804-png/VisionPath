@@ -61,11 +61,20 @@ class InputError(Exception):
 
 # ---------- reading the sheets ----------
 
+def read_text(path: Path) -> str:
+    """A CSV saved by Excel: "CSV UTF-8" (with or without the BOM), or plain "CSV" on an Arabic Windows."""
+    raw = path.read_bytes()
+    try:
+        return raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return raw.decode("cp1256", errors="replace")
+
+
 def read_sheet(path: Path, columns: list[str]) -> list[dict]:
     """Rows of a CSV saved by Excel: comma or semicolon, with or without the BOM. Blank rows dropped."""
     if not path.is_file():
         raise InputError(f"{path.name} is missing in {path.parent}")
-    text = path.read_text(encoding="utf-8-sig")
+    text = read_text(path)
     first = text.splitlines()[0] if text.strip() else ""
     delimiter = ";" if first.count(";") > first.count(",") else ","
     reader = csv.DictReader(text.splitlines(), delimiter=delimiter)

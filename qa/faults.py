@@ -16,13 +16,17 @@ The same checks run in CI through tests/test_fault_injection.py, on every push.
 from __future__ import annotations
 
 import json
+import socket
 import sys
 import tempfile
 import threading
 import time
+import types
 from pathlib import Path
 
+from datalogger import status
 from datalogger.config import datalogger_settings, load_config
+from datalogger.db import open_db
 from datalogger.run import Service
 from datalogger.stub_stream import stub_stream
 from qa import gate, health
@@ -229,6 +233,34 @@ def check_fault_alert_snapshot():
     return ok, "a system_fault alert saves a fault black box file" if ok else str(r)
 
 
+def check_throttle_detected():
+    """Overheating: the Pi slows itself down, and the device status row says so (Pi part 2)."""
+    hot = lambda *a, **k: types.SimpleNamespace(returncode=0, stdout="throttled=0x50005\n")
+    flag = status.throttled(run=hot)
+    with tempfile.TemporaryDirectory() as tmp:
+        db = Path(tmp) / "s.db"
+        conn = open_db(db)
+        status.StatusRecorder(conn, None, status.settings(None), db,
+                              readings={"throttled": lambda: flag, "cpu_temp_c": lambda: 82.0,
+                                        "internet": lambda: None, "boot_check": lambda: None}).record("now")
+        row = conn.execute("SELECT throttled, cpu_temp_c FROM device_status").fetchone()
+        conn.close()
+    ok = flag == 1 and tuple(row) == (1, 82.0)
+    return ok, ("the throttle flag (vcgencmd) is read and saved in the device status, with the temperature"
+                if ok else f"flag {flag}, row {tuple(row) if row else None}")
+
+
+def check_no_internet_detected():
+    """No internet: the backend cannot be reached, and the device status says internet 0 (Pi part 2)."""
+    s = socket.socket()
+    s.bind(("127.0.0.1", 0))
+    port = s.getsockname()[1]
+    s.close()                                                # now nobody listens on this port
+    got = status.internet("127.0.0.1", port, timeout_s=1)
+    return got == 0, ("an unreachable backend is saved as internet 0 in the device status"
+                      if got == 0 else f"got {got}")
+
+
 def check_slow_stage_caught():
     settings = datalogger_settings(load_config())
     now = gate.measure(delay_stage(stub(), "output_command", 300), settings)
@@ -337,13 +369,13 @@ DEGRADED_MODES = [
     ("Pi frozen or off", "ESP32 heartbeat timeout", "Fail-safe buzzer only", "Distinct system down pattern",
      [], "ESP32 firmware bench test, R5 (Malak Emad)"),
     ("No internet", "Backend unreachable", "Outbox; retried until reconnected", "Nothing unless emergency",
-     [], "backend outbox (Abdelrahman)"),
+     [check_no_internet_detected], "the offline queue (Yasmin, waits for the message format), backend (Abdelrahman)"),
     ("Phone disconnected", "Relay heartbeat lost", "Outbox retains events", "Voice notice",
      [], "app relay (Baraa), outbox (Abdelrahman)"),
     ("Battery critical", "INA226", "Send location, clean shutdown", "Voice notice",
      [], "power monitor (Malak Emad)"),
     ("Overheating", "Pi throttle flag or Hailo temperature", "Lower FPS", "Voice notice",
-     [], "a throttle or temperature message (Malak Emad, Tasneem)"),
+     [check_throttle_detected], "lower FPS (Tasneem), Hailo temperature (Malak Emad)"),
 ]
 
 ROBUSTNESS = [

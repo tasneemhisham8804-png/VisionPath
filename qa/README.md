@@ -52,6 +52,8 @@ The system's own behaviour in each mode (ultrasonic only, earlier alerts, the ou
 
 The same checks run in CI on every push, through `tests/test_fault_injection.py`.
 
+Since the device status history (Pi part 2), two more rows have a check: **No internet** (an unreachable backend is saved as `internet` 0) and **Overheating** (the Pi's throttle flag is read and saved, with the temperature). The system's behaviour in those rows (the offline queue, lower FPS) still waits.
+
 ## Walk test report (Week 6)
 
 The numbers of a walk test (or a route round), from the paper field testing sheets and the device database.
@@ -111,3 +113,85 @@ The database can also be copied to the laptop with its `blackbox` folder next to
 3. Walk, and get close to an obstacle once, so a near miss saves a black box file. Stop the datalogger with Ctrl+C.
 4. `python -m qa.e2e --db data/visionpath.db`: all 5 steps `ok`.
 5. `python -m landmarks.bench --backend chroma` (after `pip install chromadb`): the landmark store's speed on the Pi.
+
+## QA matrix (Week 9)
+
+Every test in one table, and whether it passed on the laptop and on the device.
+
+```
+python -m qa.matrix          # print the matrix, save qa/matrix/matrix.md and qa/matrix/matrix.csv
+```
+
+| Part | Rows | Where the laptop result comes from |
+|---|---|---|
+| A. Degraded modes (TDR section 7) | 9 | Fault injection (`qa/faults.py`) |
+| B. Robustness of what exists today | 6 | Fault injection (`qa/faults.py`) |
+| C. Hard scenes | 6 | Recordings from the device in `qa/hard_scenes/` (see its README) |
+| D. Wellbeing check | 11 | The 11 cases (`wellbeing/cases.py`) |
+
+The device column is typed by hand after the same test on the real device, in `qa/matrix/device_results.csv` (Excel): `result` = pass or fail (نجح or فشل also work), `date`, `tester`, `notes`. The matrix adds new lines to that sheet by itself and never changes a filled line.
+
+| Result | Meaning |
+|---|---|
+| PASS | Passed on the device (and not failed on the laptop) |
+| LAPTOP | Passed on the laptop, not tested on the device yet |
+| WAIT | Nothing to run yet: `matrix.md` says what it waits for |
+| FAIL | Failed on the laptop or on the device |
+
+Exit code 1 when a row fails. `--no-save` only prints.
+
+## Recording the bus (Week 9)
+
+```
+python -m qa.record qa/hard_scenes/C1_dark.jsonl                 # on the Pi, until Ctrl+C
+python -m qa.record qa/hard_scenes/C1_dark.jsonl --duration 60
+```
+
+Writes every bus message to a `.jsonl` file: a hard scene for the matrix, a benchmark route for the regression gate (`qa/benchmarks/`), or anything to replay later with `python -m datalogger.run --from-file`.
+
+## User test, R13 (Week 10)
+
+Is the cane with the device better than the cane alone? R13 (TDR): fewer collisions with the cane and the device than with the cane alone, and SUS >= 68.
+
+```
+python -m qa.user_test --demo                                           # made-up user test, changes nothing
+python -m qa.user_test --new D:\GRADUATION\user_test --participants 10   # the 4 sheets
+python -m qa.user_test D:\GRADUATION\user_test                          # the report
+```
+
+1. **Before the first participant:** `--new` makes the 4 sheets. Set up the course, a mix of ground and overhead obstacles, and write it down in `course.csv` with a photo and the measurements of each obstacle. The course never changes after that.
+2. `participants.csv` already says who starts with what (`first`): half start with the cane alone, half with the device, at random (`--seed` makes the same order again). Fill `consent` and `cane_training` (every participant gets a cane familiarization session first).
+3. **During the test:** `trials.csv` has two lines per participant, in their order. Fill `collisions` (and `minutes`) after each walk. After the walk with the device, the participant answers the 10 SUS statements (1 = strongly disagree, 5 = strongly agree) and they go in `sus.csv`.
+4. **After it:** run the report. It writes `report.md` and `collisions.svg` (one line per participant, from the cane alone to the cane + device) in the folder.
+
+| Number | How it is worked out |
+|---|---|
+| Collisions | Per participant: cane alone minus cane + device. Mean with its 95% confidence interval (t). **Met** when the whole interval is above 0, **fewer, but not sure yet** when the mean is above 0 but the interval reaches 0 |
+| Sign test | How many had fewer, more or the same with the device, and the exact two-sided p |
+| Order | First walk minus second walk: how much people learn the course, which the balanced order cancels |
+| SUS | Standard scoring: odd items (answer - 1), even items (5 - answer), the sum x 2.5, from 0 to 100. Mean with its 95% interval; met at 68 or more |
+
+The SUS statements (Brooke, 1996), with "the device" for "the system". A validated Arabic version exists (AlGhannam et al., 2018); use the wording Dr Khaled approves.
+
+1. I think that I would like to use the device frequently.
+2. I found the device unnecessarily complex.
+3. I thought the device was easy to use.
+4. I think that I would need the support of a technical person to be able to use the device.
+5. I found the various functions in the device were well integrated.
+6. I thought there was too much inconsistency in the device.
+7. I would imagine that most people would learn to use the device very quickly.
+8. I found the device very cumbersome to use.
+9. I felt very confident using the device.
+10. I needed to learn a lot of things before I could get going with the device.
+
+Exit code: 0 R13 met, 1 not met or not sure yet, 2 a problem in the sheets (the message says which file and line).
+
+## Progress across the 3 route rounds (Week 10)
+
+```
+python -m qa.progress          # qa/progress/progress.svg and progress.md
+python -m qa.progress --demo   # made-up rounds, in a temporary folder
+```
+
+Round 3 of the benchmark routes goes through the walk test report like rounds 1 and 2 (`python -m qa.walk_report FOLDER --round r3`). Then `qa.progress` draws the same routes across Week 5, Week 8 and Week 10: recall (R2), false alerts per 10 min (R4), p95 latency (R1) and collisions, with the targets as dashed lines. All the routes together are the bold line. Hover a point to see its value.
+

@@ -78,6 +78,12 @@ class DegradedModes(unittest.TestCase):
     def test_ultrasonic_frozen(self):
         self.run_check(faults.check_ultrasonic_frozen)
 
+    def test_no_internet_is_seen_by_the_device_status(self):
+        self.run_check(faults.check_no_internet_detected)
+
+    def test_overheating_is_seen_by_the_device_status(self):
+        self.run_check(faults.check_throttle_detected)
+
     def test_rows_that_wait_for_other_modules(self):
         for failure, _, _, _, checks, waits_for in faults.DEGRADED_MODES:
             with self.subTest(failure=failure):
