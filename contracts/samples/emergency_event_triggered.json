@@ -1,0 +1,22 @@
+{
+  "accuracy_m": 4.0,
+  "bearing": null,
+  "call_choice": "ambulance",
+  "confidence": 1.0,
+  "event_id": "btn-6f1c2a9e-4b7d-4e15-9a3b-2c8d1e0f5a77",
+  "extra": {
+    "battery_percent": 64,
+    "hold_ms": 2600
+  },
+  "kind": "button",
+  "lat": 30.0444,
+  "lon": 31.2357,
+  "msg_type": "emergency_event",
+  "reason": null,
+  "schema_version": "1.1.0",
+  "seq": 0,
+  "source": "emergency",
+  "state": "triggered",
+  "t_mono_ns": 1005000000000,
+  "t_origin_ns": 1004990000000
+}

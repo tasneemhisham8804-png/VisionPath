@@ -1,0 +1,19 @@
+{
+  "accuracy_m": null,
+  "bearing": null,
+  "call_choice": null,
+  "confidence": 1.0,
+  "event_id": "fall-0b9e7c41-55aa-4c0e-8f6d-93b2a7d4c1e0",
+  "extra": null,
+  "kind": null,
+  "lat": null,
+  "lon": null,
+  "msg_type": "emergency_event",
+  "reason": "user_ok_voice",
+  "schema_version": "1.1.0",
+  "seq": 2,
+  "source": "emergency",
+  "state": "cancelled",
+  "t_mono_ns": 1020000000000,
+  "t_origin_ns": 1020000000000
+}
