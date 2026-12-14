@@ -47,7 +47,7 @@ def main(argv=None) -> int:
         dl = datalogger_settings(cfg)
         conn = open_db(dl["db_path"])
         try:
-            session = start_session(conn, user_id=int(dl["user_id"]))
+            session = start_session(conn, user_id=int(dl["user_id"]), kind="boot_check")
             n = record_faults(conn, session, results, utc_now())
             end_session(conn, session)
         finally:

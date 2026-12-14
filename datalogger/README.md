@@ -117,4 +117,4 @@ python -m datalogger.status --now    # write a row now and show it
 | `camera_ok`, `ultrasonic_ok`, `detector_ok` | the health watch: 1 sending, 0 stopped | not seen yet in this session |
 | `boot_check` | the last `python -m bootcheck` result | the boot check has not run |
 | `gps_fix`, `battery_pct` | waits for the GPS and battery message formats (Tasneem) | always, for now |
-| `uploaded_at` | filled by the uploader (Abdelrahman) | not sent yet |
+| `synced_at` | set when the server confirmed the row (the sync, database v3) | not uploaded yet, or changed since |

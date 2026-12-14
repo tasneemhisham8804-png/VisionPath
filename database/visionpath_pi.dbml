@@ -1,0 +1,251 @@
+// VisionPath — on-device database (SQLite on the Raspberry Pi)   v3
+// Made from datalogger/schema_sqlite.sql. Paste into https://dbdiagram.io/d
+
+Project VisionPath_pi {
+  database_type: 'SQLite'
+  Note: 'The Pi keeps every walk here and uploads it (uuid) to the server; cleaned up after 2 weeks'
+}
+
+Table sessions {
+  session_id integer [pk]
+  uuid text [not null, unique, default: `uuid4 made on the Pi`]
+  user_id integer [not null]
+  started_at text [not null, note: 'wall clock at start']
+  monotonic_start_s real [note: 'shared monotonic clock at the same moment']
+  ended_at text [note: 'NULL while running']
+  git_commit text
+  start_battery_pct integer [note: 'start_battery_pct BETWEEN 0 AND 100']
+  end_battery_pct integer [note: 'end_battery_pct   BETWEEN 0 AND 100']
+  distance_walked_m real
+  kind text [not null, default: 'live', note: 'kind IN (\'live\', \'replay\', \'walk_test\', \'boot_check\')']
+  contract_version text [note: 'data contract the code ran, e.g. 1.1.0']
+  model_id text [note: 'detection model']
+  clock_source text [note: 'clock_source IN (\'ntp\', \'rtc\', \'unsynced\')']
+  keep integer [not null, default: 0, note: '1 = never cleaned up (field tests)']
+  synced_at text [note: 'NULL = not uploaded yet (or changed since)']
+  row_version integer [not null, default: 0, note: '+1 on every change (trigger below)']
+}
+
+Table obstacles {
+  obstacle_id integer [pk]
+  uuid text [not null, unique, default: `uuid4 made on the Pi`]
+  session_id integer [not null, ref: > sessions.session_id]
+  track_id integer
+  class text [note: 'contract HazardClass: curb / step / pole / pedestrian / overhead / manhole / pothole / motorbike / tuktuk / hanging_cable / vehicle / drop / unknown_obstacle']
+  confidence real [note: 'confidence BETWEEN 0 AND 1']
+  source text [note: 'one contract SensorSource, or \'fused\' when several']
+  distance_m real
+  direction text [note: 'direction IN (\'left\', \'ahead\', \'right\')']
+  height_level text [note: 'height_level IN (\'ground\', \'body\', \'head\')']
+  drop_height_band text [note: 'drop_height_band IN (\'low\', \'medium\', \'high\')']
+  closing_speed_mps real
+  ttc_s real
+  hazard_score real
+  first_seen text
+  last_seen text
+  lat real
+  lon real
+  synced_at text [note: 'NULL = not uploaded yet (or changed since)']
+  row_version integer [not null, default: 0, note: '+1 on every change (trigger below)']
+  indexes {
+    (session_id, track_id) [unique]
+  }
+}
+
+Table faults {
+  fault_id integer [pk]
+  uuid text [not null, unique, default: `uuid4 made on the Pi`]
+  session_id integer [not null, ref: > sessions.session_id]
+  module text [note: 'camera / ultrasonic / imu / gps / network / app / detector / battery']
+  fault_type text [note: 'heartbeat_lost / self_test_failed / no_internet / app_disconnected / throttling / undervoltage']
+  detected_by text [note: 'detected_by IN (\'watchdog\', \'self_test\', \'module\')']
+  detected_at text [not null]
+  degraded_mode text
+  user_notified text [note: 'user_notified IN (\'voice\', \'haptic\', \'none\')']
+  message text
+  recovered_at text
+  synced_at text [note: 'NULL = not uploaded yet (or changed since)']
+  row_version integer [not null, default: 0, note: '+1 on every change (trigger below)']
+}
+
+Table alerts {
+  alert_id integer [pk]
+  uuid text [not null, unique, default: `uuid4 made on the Pi`]
+  session_id integer [not null, ref: > sessions.session_id]
+  obstacle_id integer [ref: > obstacles.obstacle_id]
+  fault_id integer [ref: > faults.fault_id]
+  ts text [not null]
+  alert_type text [note: 'alert_type IN (\'obstacle\', \'battery_low\', \'system_fault\', \'weather_degraded\', \'fall\')']
+  reason_code text [note: 'contract ReasonCode, e.g. ttc_below_threshold']
+  channel text [note: 'channel IN (\'voice\', \'haptic\', \'buzzer\')']
+  direction text
+  priority integer [note: 'contract Priority.rank: 0 critical .. 4 info']
+  message text
+  e2e_latency_ms real
+  synced_at text [note: 'NULL = not uploaded yet (or changed since)']
+  row_version integer [not null, default: 0, note: '+1 on every change (trigger below)']
+}
+
+Table location_logs {
+  log_id integer [pk]
+  uuid text [not null, unique, default: `uuid4 made on the Pi`]
+  session_id integer [not null, ref: > sessions.session_id]
+  ts text [not null]
+  method text [note: 'method IN (\'gps\', \'dead_reckoning\', \'loop_closed\')']
+  valid integer [note: 'valid IN (0, 1)']
+  lat real [note: 'lat BETWEEN -90 AND 90']
+  lon real [note: 'lon BETWEEN -180 AND 180']
+  east_m real [note: 'metres from the start / entrance anchor']
+  north_m real
+  accuracy_m real [note: 'accuracy_m >= 0']
+  age_s real
+  steps integer [note: 'steps >= 0']
+  for_upload integer [not null, default: 0, note: 'for_upload IN (0, 1)']
+  synced_at text [note: 'NULL = not uploaded yet (or changed since)']
+  row_version integer [not null, default: 0, note: '+1 on every change (trigger below)']
+}
+
+Table emergency_events {
+  event_id integer [pk]
+  event_uid text [not null, unique, note: 'contract event_id']
+  user_id integer [not null]
+  session_id integer [ref: > sessions.session_id]
+  ts text [not null, note: 'triggered']
+  trigger_type text [note: 'trigger_type IN (\'fall\', \'button\', \'wellbeing\', \'battery_critical\', \'sos_voice\', \'geofence_exit\')']
+  call_choice text [note: 'call_choice IN (\'ambulance\', \'police\', \'fire\', \'caregiver\')']
+  confidence real [note: 'confidence BETWEEN 0 AND 1']
+  lat real
+  lon real
+  accuracy_m real
+  battery_pct integer [note: 'battery_pct BETWEEN 0 AND 100']
+  stationary_minutes integer
+  extra_json text [note: 'extra_json IS NULL OR json_valid(extra_json)']
+  dispatched_at text
+  caregiver_notified_at text
+  failed_at text
+  acknowledged_at text
+  cancelled_at text
+  cancel_reason text [note: 'user_ok_voice / user_ok_button']
+  resolved_at text
+  resolve_reason text [note: 'returned_to_safe_zone']
+  updated_at text
+  status text [note: 'generated from the dates']
+}
+
+Table wellbeing_checks {
+  check_id integer [pk]
+  uuid text [not null, unique, default: `uuid4 made on the Pi`]
+  user_id integer [not null]
+  session_id integer [ref: > sessions.session_id]
+  stationary_since text
+  interval_min integer
+  started_at text [not null]
+  lat real
+  lon real
+  attempts integer [note: 'attempts BETWEEN 1 AND 2']
+  outcome text [note: 'outcome IN (\'okay_voice\', \'okay_button\', \'escalated\', \'overridden_by_fall\')']
+  responded_at text
+  emergency_event_id integer [ref: > emergency_events.event_id]
+  notification_status text [note: 'notification_status IN (\'not_needed\', \'queued\', \'sent\', \'acknowledged\', \'failed\')']
+  ended_at text
+  synced_at text [note: 'NULL = not uploaded yet (or changed since)']
+  row_version integer [not null, default: 0, note: '+1 on every change (trigger below)']
+}
+
+Table blackbox_snapshots {
+  snapshot_id integer [pk]
+  uuid text [not null, unique, default: `uuid4 made on the Pi`]
+  session_id integer [not null, ref: > sessions.session_id]
+  ts text [not null]
+  trigger_type text [note: 'trigger_type IN (\'fall\', \'near_miss\', \'fault\', \'manual\')']
+  duration_s integer [not null, default: 30, note: 'duration_s > 0']
+  file_path text
+  file_size_kb integer
+  emergency_event_id integer [ref: > emergency_events.event_id]
+  obstacle_id integer [ref: > obstacles.obstacle_id]
+  fault_id integer [ref: > faults.fault_id]
+  synced_at text [note: 'NULL = not uploaded yet (or changed since)']
+  row_version integer [not null, default: 0, note: '+1 on every change (trigger below)']
+}
+
+Table performance_metrics {
+  metric_id integer [pk]
+  session_id integer [ref: > sessions.session_id]
+  ts text [not null]
+  frame_id integer
+  module text
+  metric text
+  stage text
+  value real [not null]
+  unit text
+  source text [note: 'source IN (\'live\', \'replay\', \'walk_test\')']
+  tags text [note: 'tags IS NULL OR json_valid(tags)']
+}
+
+Table routes {
+  route_id integer [pk]
+  uuid text [not null, unique, default: `uuid4 made on the Pi`]
+  user_id integer [not null]
+  name text
+  times_walked integer [not null, default: 1]
+  is_known integer [not null, default: 0, note: 'is_known IN (0, 1)']
+  created_at text [not null, default: `strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`]
+  last_walked_at text
+  synced_at text [note: 'NULL = not uploaded yet (or changed since)']
+  row_version integer [not null, default: 0, note: '+1 on every change (trigger below)']
+}
+
+Table place_memory {
+  place_id integer [pk]
+  uuid text [not null, unique, default: `uuid4 made on the Pi`]
+  user_id integer
+  route_id integer [ref: > routes.route_id]
+  chroma_id text [unique, note: 'id of the fingerprint in the landmark store']
+  hazard text [note: 'contract HazardClass of the landmark']
+  order_in_route integer
+  position_source text [note: 'position_source IN (\'gps\', \'dead_reckoning\', \'loop_closed\')']
+  lat real
+  lon real
+  east_m real [note: 'localization map metres']
+  north_m real
+  times_matched integer [not null, default: 0]
+  first_seen text
+  last_matched_at text
+  synced_at text [note: 'NULL = not uploaded yet (or changed since)']
+  row_version integer [not null, default: 0, note: '+1 on every change (trigger below)']
+}
+
+Table landmark_matches {
+  match_id integer [pk]
+  uuid text [not null, unique, default: `uuid4 made on the Pi`]
+  session_id integer [not null, ref: > sessions.session_id]
+  place_id integer [not null, ref: > place_memory.place_id]
+  ts text [not null]
+  track_id integer
+  similarity real [note: 'similarity BETWEEN 0 AND 1']
+  accepted integer [note: 'accepted IN (0, 1)']
+  sent_to_loop_closure integer [note: 'sent_to_loop_closure IN (0, 1)']
+  is_correct integer [note: 'is_correct IN (0, 1)']
+  synced_at text [note: 'NULL = not uploaded yet (or changed since)']
+  row_version integer [not null, default: 0, note: '+1 on every change (trigger below)']
+}
+
+Table device_status {
+  status_id integer [pk]
+  uuid text [not null, unique, default: `uuid4 made on the Pi`]
+  session_id integer [ref: > sessions.session_id]
+  ts text [not null]
+  reason text [note: 'reason IN (\'start\', \'every\', \'end\', \'now\')']
+  internet integer [note: 'the backend answered']
+  cpu_temp_c real
+  throttled integer [note: 'the Pi slowed itself down']
+  disk_free_mb real
+  camera_ok integer [note: 'camera_ok IN (0, 1)']
+  ultrasonic_ok integer [note: 'ultrasonic_ok IN (0, 1)']
+  detector_ok integer [note: 'detector_ok IN (0, 1)']
+  boot_check text [note: 'result of the last boot health check']
+  gps_fix integer [note: 'gps_fix IN (0, 1)']
+  battery_pct integer [note: 'battery_pct BETWEEN 0 AND 100']
+  synced_at text [note: 'NULL = not uploaded yet (or changed since)']
+  row_version integer [not null, default: 0, note: '+1 on every change (trigger below)']
+}

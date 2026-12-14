@@ -296,8 +296,9 @@ def demo(folder: Path) -> tuple[Path, Path]:
             escalated = (day, i) in {(0, 2), (1, 1), (1, 4)}
             event = None
             if escalated:
-                event = conn.execute("INSERT INTO emergency_events (user_id, session_id, ts, trigger_type, status) "
-                                     "VALUES (1, ?, ?, 'wellbeing', 'pending')", (sid, to_utc_text(told))).lastrowid
+                event = conn.execute("INSERT INTO emergency_events (event_uid, user_id, session_id, ts, trigger_type) "
+                                     "VALUES (?, 1, ?, ?, 'wellbeing')",
+                                     (f"wb-demo-{day}-{i}", sid, to_utc_text(told))).lastrowid
             conn.execute("INSERT INTO wellbeing_checks (user_id, session_id, interval_min, started_at, lat, lon, "
                          "attempts, outcome, emergency_event_id, notification_status, ended_at) "
                          "VALUES (1, ?, 15, ?, 30.0444, 31.2357, ?, ?, ?, ?, ?)",

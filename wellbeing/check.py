@@ -26,6 +26,7 @@ Rules, in order:
 from __future__ import annotations
 
 import json
+import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, time, timedelta
 
@@ -240,10 +241,12 @@ def save(conn, check: Check, session_id: int, user_id: int, to_utc) -> int:
     lon = (check.place or {}).get("lon")
     event_id = None
     if check.notification_status == "queued":
+        # v3: every emergency has a contract event_id; its status follows its dates (triggered here)
         event_id = conn.execute(
-            "INSERT INTO emergency_events (user_id, session_id, ts, trigger_type, lat, lon, status) "
-            "VALUES (?, ?, ?, 'wellbeing', ?, ?, 'pending')",
-            (user_id, session_id, utc(check.ended_ns), lat, lon)).lastrowid
+            "INSERT INTO emergency_events (event_uid, user_id, session_id, ts, trigger_type, lat, lon, "
+            "stationary_minutes, confidence) VALUES (?, ?, ?, ?, 'wellbeing', ?, ?, ?, 1.0)",
+            (f"wb-{uuid.uuid4()}", user_id, session_id, utc(check.ended_ns), lat, lon,
+             _still_minutes(check))).lastrowid
     cur = conn.execute(
         """INSERT INTO wellbeing_checks (user_id, session_id, stationary_since, interval_min, started_at, lat, lon,
                                          attempts, outcome, responded_at, emergency_event_id, notification_status,
@@ -254,6 +257,12 @@ def save(conn, check: Check, session_id: int, user_id: int, to_utc) -> int:
          utc(check.ended_ns)))
     conn.commit()
     return cur.lastrowid
+
+
+def _still_minutes(check: Check):
+    if check.stationary_since_ns is None or check.ended_ns is None:
+        return None
+    return max(0, int((check.ended_ns - check.stationary_since_ns) // 60_000_000_000))
 
 
 def clock_from(start: str, t0_ns: int):

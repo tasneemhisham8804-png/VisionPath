@@ -55,7 +55,7 @@ class Service:
         self.flush_interval_s = float(settings["flush_interval_s"])
         self.conn = open_db(settings["db_path"])
         self.session_id = start_session(self.conn, user_id=int(settings["user_id"]), git_commit=commit,
-                                        monotonic_start_ns=monotonic_start_ns)
+                                        monotonic_start_ns=monotonic_start_ns, kind=source_kind)
         self.logger = Logger(self.conn, self.session_id, source_kind=source_kind)
         self.box = BlackBox(settings["blackbox_dir"], conn=self.conn, session_id=self.session_id,
                             window_s=float(settings["window_s"]),

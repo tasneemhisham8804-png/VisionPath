@@ -2,8 +2,8 @@
 Device status history: how the device is doing, saved in the on-device database (table device_status).
 
 The datalogger writes a row at the start of every live session, then every [device_status]
-every_s (3600 s for now), and one at the end. The uploader (Abdelrahman) sends the rows to
-the server later and fills uploaded_at.
+every_s (3600 s for now), and one at the end. The sync sends the rows to the server
+(by uuid) and fills synced_at.
 
     python -m datalogger.status            # the last rows
     python -m datalogger.status --now      # write a row now (outside a session) and show it

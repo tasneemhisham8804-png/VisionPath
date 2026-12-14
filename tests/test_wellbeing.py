@@ -107,7 +107,7 @@ class Database(unittest.TestCase):
             conn.close()
         self.assertEqual([tuple(r)[:5] for r in rows],
                          [("okay_voice", 1, 15, "not_needed", None), ("escalated", 2, 15, "queued", 1)])
-        self.assertEqual([tuple(e) for e in event], [("wellbeing", "pending", wc.PLACE["lat"])])
+        self.assertEqual([tuple(e) for e in event], [("wellbeing", "triggered", wc.PLACE["lat"])])
         self.assertLess(rows[0]["stationary_since"], rows[0]["started_at"])
 
 
