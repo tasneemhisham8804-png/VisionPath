@@ -4,6 +4,7 @@
   "confidence": 0.82,
   "distance_m": 2.1,
   "hazard": "pole",
+  "landmark_id": "3b2f0c9a1d7e4f6a8b5c2e1d0f9a7b6c",
   "map_east_m": 14.2,
   "map_north_m": 6.8,
   "matched_session": 12,

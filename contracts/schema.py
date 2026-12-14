@@ -150,6 +150,21 @@ class CallChoice(str, Enum):
     CAREGIVER = "caregiver"
 
 
+class WellbeingOutcome(str, Enum):
+    OKAY_VOICE = "okay_voice"
+    OKAY_BUTTON = "okay_button"
+    ESCALATED = "escalated"                # no answer: the caregiver was told
+    OVERRIDDEN_BY_FALL = "overridden_by_fall"
+
+
+class NotificationStatus(str, Enum):
+    NOT_NEEDED = "not_needed"
+    QUEUED = "queued"
+    SENT = "sent"
+    ACKNOWLEDGED = "acknowledged"
+    FAILED = "failed"
+
+
 class VoiceIntentName(str, Enum):
     """What the voice module understood. The words that trigger each one belong to Mostafa."""
     START = "start"
@@ -541,6 +556,7 @@ class LandmarkMatch(Message):
     track_id: Optional[int] = None     # the track that was recognised
     hazard: Optional[HazardClass] = None
     matched_session: Optional[int] = None  # the earlier walk it was stored on
+    landmark_id: Optional[str] = None  # id of the matched fingerprint in the landmark store
 
     def validate(self):
         _check_non_negative("distance_m", self.distance_m)
@@ -598,6 +614,42 @@ class EmergencyEvent(Message):
             hold = (self.extra or {}).get("hold_ms")
             if isinstance(hold, bool) or not isinstance(hold, (int, float)) or hold < BUTTON_MIN_HOLD_MS:
                 raise ContractError(f"a button emergency needs extra.hold_ms >= {BUTTON_MIN_HOLD_MS}")
+
+
+@_register
+@dataclass(kw_only=True)
+class WellbeingCheck(Message):
+    """One "are you okay?" check, sent when it ends (wellbeing module -> datalogger).
+    Times are t_mono_ns values of the Pi clock, like the envelope."""
+    MSG_TYPE: ClassVar[str] = "wellbeing_check"
+    SPATIAL: ClassVar[bool] = False
+    check_uid: str                     # a uuid made by the wellbeing module, one per check
+    started_ns: int                    # first question
+    interval_min: float                # the interval in force
+    attempts: int                      # questions asked, 1 or 2
+    outcome: Optional[WellbeingOutcome]  # null only if the module stopped during the check
+    notification_status: NotificationStatus
+    stationary_since_ns: Optional[int] = None
+    responded_ns: Optional[int] = None
+    ended_ns: Optional[int] = None
+    emergency_event_id: Optional[str] = None   # the emergency_event made when it escalated
+    lat: Optional[float] = None
+    lon: Optional[float] = None
+
+    def validate(self):
+        if not self.check_uid:
+            raise ContractError("check_uid must not be empty")
+        if not 1 <= self.attempts <= 2:
+            raise ContractError("attempts must be 1 or 2")
+        if self.interval_min <= 0:
+            raise ContractError("interval_min must be > 0")
+        if self.emergency_event_id is not None and not EVENT_ID_PATTERN.fullmatch(self.emergency_event_id):
+            raise ContractError("emergency_event_id must be 8..64 characters of letters, digits and '-'")
+        _check_lat_lon(self.lat, self.lon)
+        for name in ("stationary_since_ns", "responded_ns", "ended_ns"):
+            v = getattr(self, name)
+            if v is not None and v > self.t_mono_ns:
+                raise ContractError(f"{name} cannot be later than t_mono_ns")
 
 
 # --------------------------------------------------------------------------

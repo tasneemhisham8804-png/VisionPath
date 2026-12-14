@@ -13,6 +13,7 @@ location_log, motion_state (Mariam) ─> wellbeing, geofence, datalogger
 landmark_match (landmarks) ─> localization (loop closure)
 voice_intent (Mostafa) ─> navigation, wellbeing, emergency
 emergency_event (emergency module, Abdelrahman) ─> datalogger (the only database writer)
+wellbeing_check (wellbeing) ─> datalogger
 ```
 
 ## How to use it
@@ -76,9 +77,10 @@ Side messages, added in 1.1.0:
 |---|---|---|---|
 | `location_log` | localization → wellbeing, geofence, datalogger (1 Hz) | `method` (gps / dead_reckoning / loop_closed), `valid`, `lat`, `lon`, `east_m`, `north_m`, `accuracy_m`, `age_s`, `steps` | null |
 | `motion_state` | localization → wellbeing (1 Hz and on change) | `moving`, `still_since_ns` (null while moving), `heartbeat` | null |
-| `landmark_match` | landmarks → localization | `map_east_m`, `map_north_m`, `distance_m`, `bearing_deg`, `similarity`, optional `track_id`, `hazard`, `matched_session` | required |
+| `landmark_match` | landmarks → localization, datalogger | `map_east_m`, `map_north_m`, `distance_m`, `bearing_deg`, `similarity`, optional `track_id`, `hazard`, `matched_session`, `landmark_id` | required |
 | `voice_intent` | voice → navigation, wellbeing, emergency | `intent`, optional `language`, `text` | null |
 | `emergency_event` | emergency module, san_agent → datalogger, app | `event_id`, `kind`, `state`, optional `call_choice`, `lat`, `lon`, `accuracy_m`, `reason`, `extra` | null |
+| `wellbeing_check` | wellbeing → datalogger (when a check ends) | `check_uid`, `started_ns`, `interval_min`, `attempts`, `outcome`, `notification_status`, optional `stationary_since_ns`, `responded_ns`, `ended_ns`, `emergency_event_id`, `lat`, `lon` | null |
 
 Rules for the side messages:
 
@@ -143,7 +145,7 @@ Proposed numbers to measure in Week 3. The first haptic cue must land within 300
 | Mariam | location_log, motion_state, landmark_match (and ego_motion when its fields are ready) | ☐ |
 | Abdelrahman | emergency_event, Stamper | ☐ |
 | Mostafa | voice_intent | ☐ |
-| Yasmin | Author, datalogger | ☐ |
+| Yasmin | Author, datalogger, wellbeing_check | ☐ |
 
 ### 1.0.0
 

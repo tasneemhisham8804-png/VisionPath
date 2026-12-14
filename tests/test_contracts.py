@@ -309,6 +309,34 @@ class Emergencies(unittest.TestCase):
         self.bad(d)
 
 
+class WellbeingChecks(unittest.TestCase):
+    def bad(self, data):
+        with self.assertRaises(c.ContractError):
+            c.from_dict(data)
+
+    def test_attempts_are_one_or_two(self):
+        d = load("wellbeing_check.json")
+        d["attempts"] = 3
+        self.bad(d)
+
+    def test_outcome_names(self):
+        d = load("wellbeing_check.json")
+        d["outcome"] = "fine"
+        self.bad(d)
+        d["outcome"] = None                 # the module stopped during the check
+        c.from_dict(d)
+
+    def test_event_id_rule(self):
+        d = load("wellbeing_check.json")
+        d["emergency_event_id"] = "no"
+        self.bad(d)
+
+    def test_times_not_in_the_future(self):
+        d = load("wellbeing_check.json")
+        d["ended_ns"] = d["t_mono_ns"] + 1
+        self.bad(d)
+
+
 class StamperHelper(unittest.TestCase):
     def test_counts_seq_and_fills_envelope(self):
         stamp = c.Stamper("emergency")
