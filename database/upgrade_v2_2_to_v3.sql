@@ -32,6 +32,12 @@ BEGIN
     RAISERROR(N'STOP: this database is already v3. Nothing was changed.', 16, 1);
     SET NOEXEC ON;
 END
+ELSE IF OBJECT_ID(N'core.user_settings') IS NULL OR OBJECT_ID(N'ai.device_status') IS NULL
+     OR OBJECT_ID(N'core.v_user_settings') IS NULL
+BEGIN
+    RAISERROR(N'STOP: this database is older than v2.2 (no core.user_settings / ai.device_status). This script only upgrades v2.2. For a database with no data you need, build a new one with visionpath_sqlserver.sql (v3.0). Nothing was changed.', 16, 1);
+    SET NOEXEC ON;
+END
 GO
 
 -- =====================================================================
