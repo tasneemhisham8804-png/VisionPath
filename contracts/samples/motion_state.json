@@ -1,0 +1,13 @@
+{
+  "bearing": null,
+  "confidence": 1.0,
+  "heartbeat": true,
+  "moving": false,
+  "msg_type": "motion_state",
+  "schema_version": "1.1.0",
+  "seq": 45,
+  "source": "localization",
+  "still_since_ns": 1120000000000,
+  "t_mono_ns": 1300000000000,
+  "t_origin_ns": 1300000000000
+}

@@ -1,0 +1,19 @@
+{
+  "accuracy_m": null,
+  "age_s": 31.0,
+  "bearing": null,
+  "confidence": 0.0,
+  "east_m": null,
+  "lat": null,
+  "lon": null,
+  "method": "dead_reckoning",
+  "msg_type": "location_log",
+  "north_m": null,
+  "schema_version": "1.1.0",
+  "seq": 121,
+  "source": "localization",
+  "steps": 170,
+  "t_mono_ns": 1001002000000,
+  "t_origin_ns": 1001000000000,
+  "valid": false
+}

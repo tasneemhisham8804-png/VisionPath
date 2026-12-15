@@ -1,0 +1,19 @@
+{
+  "accuracy_m": 3.0,
+  "age_s": 0.4,
+  "bearing": null,
+  "confidence": 0.8,
+  "east_m": 12.4,
+  "lat": 30.0444,
+  "lon": 31.2357,
+  "method": "gps",
+  "msg_type": "location_log",
+  "north_m": -3.1,
+  "schema_version": "1.1.0",
+  "seq": 120,
+  "source": "localization",
+  "steps": 164,
+  "t_mono_ns": 1000002000000,
+  "t_origin_ns": 1000000000000,
+  "valid": true
+}

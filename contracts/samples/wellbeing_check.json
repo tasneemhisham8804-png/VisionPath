@@ -1,0 +1,22 @@
+{
+  "attempts": 2,
+  "bearing": null,
+  "check_uid": "5d0c6a1e-2b7f-4c3d-9e8a-1f2b3c4d5e6f",
+  "confidence": 1.0,
+  "emergency_event_id": "wb-7a1c9e2b-0d4f-4b6a-8c3e-5f2a1b0c9d8e",
+  "ended_ns": 1960000000000,
+  "interval_min": 15.0,
+  "lat": 30.0444,
+  "lon": 31.2357,
+  "msg_type": "wellbeing_check",
+  "notification_status": "queued",
+  "outcome": "escalated",
+  "responded_ns": null,
+  "schema_version": "1.1.0",
+  "seq": 3,
+  "source": "wellbeing",
+  "started_ns": 1900000000000,
+  "stationary_since_ns": 1000000000000,
+  "t_mono_ns": 2020000000000,
+  "t_origin_ns": 2020000000000
+}

@@ -1,0 +1,19 @@
+{
+  "bearing": "right",
+  "bearing_deg": 21.0,
+  "confidence": 0.82,
+  "distance_m": 2.1,
+  "hazard": "pole",
+  "landmark_id": "3b2f0c9a1d7e4f6a8b5c2e1d0f9a7b6c",
+  "map_east_m": 14.2,
+  "map_north_m": 6.8,
+  "matched_session": 12,
+  "msg_type": "landmark_match",
+  "schema_version": "1.1.0",
+  "seq": 3,
+  "similarity": 0.82,
+  "source": "landmarks",
+  "t_mono_ns": 1000075000000,
+  "t_origin_ns": 1000000000000,
+  "track_id": 7
+}

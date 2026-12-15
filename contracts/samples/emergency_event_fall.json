@@ -1,0 +1,19 @@
+{
+  "accuracy_m": 4.0,
+  "bearing": null,
+  "call_choice": null,
+  "confidence": 0.92,
+  "event_id": "fall-0b9e7c41-55aa-4c0e-8f6d-93b2a7d4c1e0",
+  "extra": null,
+  "kind": "fall",
+  "lat": 30.0444,
+  "lon": 31.2357,
+  "msg_type": "emergency_event",
+  "reason": null,
+  "schema_version": "1.1.0",
+  "seq": 1,
+  "source": "emergency",
+  "state": "triggered",
+  "t_mono_ns": 1009000000000,
+  "t_origin_ns": 1008950000000
+}
