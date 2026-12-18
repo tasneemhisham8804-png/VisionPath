@@ -1,131 +1,154 @@
-# VisionPath - Voice Commands (Week 1 Prototype)
+# VisionPath: Voice, NLP and Audio module
 
+Owner: Mostafa Mohamed Mostafa. Status written on 19 Dec 2026 (week 12 of 12).
 
+This module listens to the user (Arabic and English commands), and talks back with
+fixed alert sentences, short sounds (earcons) and stereo placement (louder on the side of the hazard).
+Everything runs on the device. No internet is needed while using it.
 
-Voice command prototype for the VisionPath assistive navigation system.
+All measurements below were made on **my laptop, in a quiet room, with 4 speakers**
+(s01 is me, s02 to s04 are volunteers). Nothing was measured on the Raspberry Pi yet.
+The command grammar reached 92% on these 4 speakers (target R14: 90%), but this is a small test,
+see the limits under the results.
 
-Recognizes three commands in Arabic and English: start / stop / repeat.
+## What works today
 
+| Part | Status |
+|---|---|
+| Speech recognition (faster-whisper small, int8, CPU) with Arabic forced and a hint of the expected phrases | works on the laptop |
+| Fixed command grammar (16 phrases) plus extra commands | works |
+| 45 alert sentences in Arabic and English, played as pre-made audio files | works |
+| 5 earcons (info, warning, danger, fault, ok), all under 200 ms | works |
+| Stereo: sound is louder on the side of the hazard | works (tested on the laptop only) |
+| Output manager with 4 priority levels (emergency, hazard, system, info) | works, a higher level interrupts a lower one |
+| "I'm OK" cancels the fall alarm and answers the wellbeing question | works |
+| Ambulance call needs a spoken "yes". Silence (8 s) or anything unclear cancels it | works |
+| "Why?" explains the last alert with one sentence (15 sentences) | works, sentences are my proposal |
+| "What's ahead?" says up to 3 things, from a function given by the pipeline | works with fake data only |
+| First run guided by voice | framework and sentences are my proposal, tested with a fake hotspot |
+| Offline voice (Piper, Arabic voice ar_JO-kareem-medium) | tested, see limits |
 
+## Not done yet
+
+- Any measurement on the Raspberry Pi (CPU load, real latency).
+- More speakers. I have 4 (2 women, 2 men), so the 92% is not a result for a varied group of people.
+- Measuring false accepts: how often speech that is not a command is taken as a command.
+- English recognition accuracy is not measured.
+- The real headphones, USB sound card and clip-on microphone were not used. Only the laptop.
+- Connecting the output manager to vibration (the hook exists, it is not connected).
+- CPU budget agreed with Tasneem and Mariam.
+- Final reason codes (waiting for the team). The "Why?" sentences use my proposed list in `INTERFACE.md`.
+- The real first run script (hotspot steps) from the team.
+- Test with real users, including a blindfolded first run.
+
+## Measured results
+
+### Command grammar (16 phrases, 4 speakers, one recording per phrase, quiet room)
+
+**59 of 64 recognised (92%).** Target is 90% or more. It is reached on this small test.
+
+| Speaker | Recognised |
+|---|---|
+| s01 (me, used while building the grammar) | 13 / 16 |
+| s02 (man, volunteer) | 16 / 16 |
+| s03 (woman, volunteer) | 15 / 16 |
+| s04 (woman, volunteer) | 15 / 16 |
+
+The 3 volunteers, who were not used to build the grammar, got 46 of 48 (96%).
+Phrases that failed most: "قف" (2 of 4 correct). Others missed once: "ابدأ", "يلا بينا", "كرر".
+The 4 long sentences that were also recorded are not counted (they are not commands).
+The older matching method (plain substring) got 53 of 64, so the whole-word matching helped.
+Details are in `measure_grammar.txt` (all speakers) and `measure_grammar_s01.txt` (my first run).
+
+How it is counted: a phrase counts as recognised if the whole phrase is found inside what Whisper heard.
+For example "اتصل بالإسعاف" counted as correct when Whisper heard "لف شمال، اتصل بالإسعاف".
+Results change a little between runs (I saw 12 or 13 of 16 for s01), because Whisper is not fully repeatable.
+
+**Why 92% should not be over-trusted:**
+- Only 4 speakers and one recording each, so one miss changes the result a lot.
+- The recognizer is given a hint with the expected phrases, so it is easier than open speech.
+- Quiet room only. In real street noise the results were much lower (table below).
+- Several recordings were too loud (clipped), and one phrase of s02 was kept by mistake.
+- I did not measure false accepts. This matters most for the ambulance command, which is why it always needs a spoken "yes" after the question.
+
+### Effect of the hint and VAD (20 recordings, run on 13 Oct)
+
+| Setting | Recognised |
+|---|---|
+| no hint | 0 / 20 |
+| hint | 13 / 20 |
+| hint + VAD | 14 / 20 |
+
+The hint (a short text with the expected phrases) was needed. Without it Whisper wrote other words.
+
+### Real street noise (20 recordings, `measure_noise.py`, laptop)
+
+| Condition | Recognised | Average time per recording |
+|---|---|---|
+| clean | 14 / 20 | 3.2 s |
+| 20 dB | 10 / 20 | 2.17 s |
+| 10 dB | 10 / 20 | 1.93 s |
+| 5 dB | 9 / 20 | 2.1 s |
+
+The first row also includes loading time, so its time is higher.
+These times are on a laptop CPU. The Raspberry Pi will be slower and I do not know by how much.
+
+### Offline voice (Piper)
+
+Making one short Arabic sentence took 0.45 s, then 0.25 s, then 0.21 s on the laptop.
+Alerts are made once as files, so the device only plays files at run time.
+
+## Limits to know
+
+- The Piper Arabic voice is **Jordanian, not Egyptian**. It was understandable in my listening test, but no other person tested it.
+- Sound playback today uses the files made with gTTS (`audio/ar`, `audio/en`). Piper files (`audio/ar_piper`) were made for the first 36 alerts and are not connected to playback yet.
+- gTTS needs internet **once**, to make the files. After that nothing needs internet.
+- Short earcons were not heard on my laptop sound device until I kept the output stream open with a very quiet noise. This is done in `audio_out.py`.
+- The ambulance question can be answered by the wrong word if Whisper mishears. The call needs a clear "yes" ("نعم" or "أيوه"), and anything else cancels.
 
 ## How to run
 
-    pip install faster-whisper sounddevice scipy gTTS pygame
+```
+pip install faster-whisper sounddevice scipy gTTS pygame piper-tts
+cd voice
+python generate_alerts.py          # makes the audio files (needs internet once)
+python generate_earcons.py
+```
 
-    python voice_week1.py
+The Piper voice file is not in git (63 MB). Download `ar_JO-kareem-medium.onnx` and its `.json`
+from the rhasspy/piper-voices page on Hugging Face into `voice/piper_voice/`.
 
+Tests (each one prints what it expects):
 
+```
+python test_commands.py     # fall alarm, why, ambulance yes / no / unclear / silence
+python test_wellbeing.py    # "I'm OK" for the wellbeing question
+python test_ahead.py        # "What's ahead?"
+python test_first_run.py    # first run guided by voice
+python measure_grammar.py   # recognition of the 16 phrases
+python measure_noise.py     # recognition in street noise
+```
 
-Press Enter, then speak within 3 seconds. Requires a microphone and internet (for gTTS).
+## Files
 
-
-
-## Stack
-
-- Speech-to-text: faster-whisper (model: small, int8, CPU). One model handles Arabic and English.
-
-- Text-to-speech: gTTS (Arabic + English).
-
-- Why: fast to set up and supports both languages. Piper is planned later for offline use on the Raspberry Pi 5.
-
-
-
-## Results (first test)
-
-16 attempts in total. 3 of them were random speech (no command spoken), and the system correctly returned "unknown", so they are not counted as failures.
-
-
-
-| Language | Valid attempts | Correct | Accuracy |
-
-|----------|----------------|---------|----------|
-
-| Arabic   | 9              | 9       | 100%     |
-
-| English  | 4              | 4       | 100%     |
-
-| Total    | 13             | 13      | 100%     |
-
-
-
-Time per command: about 5 s (Arabic) and 6.5 s (English), including 3 s of recording.
-
-This is a small sample. A larger test is planned.
-
-
-
-## Known issues
-
-- Small test sample (only 4 valid English attempts).
-
-- English is slower because the script tries Arabic first, then English.
-
-- The "small" model needed a lot of RAM; it only loaded after closing other programs.
-
-- gTTS needs internet.
-
-
-
-
-
-## Week 3 - Alert audio, earcons, stereo output, recognition measurements
-
-- `alerts.py`: 15 fixed alert phrases (Arabic and English), including "Are you OK?" and the fall alarm.
-
-- `generate_alerts.py`: generates one wav file per phrase (needs internet once, gTTS). Playback is fully local. These are TTS voices, not human recordings.
-
-- `generate_earcons.py`: 5 short tones, all under 200 ms (100, 160, 155, 180, 150 ms).
-
-- `audio_out.py`: stereo playback (side from -1 left to 1 right) with one output stream kept open, because the laptop sound device swallowed short sounds when a stream was opened for each sound.
-
-- `compare_configs.py`, `measure_noise.py`: recognition measurements on the s01 samples.
-
-
-
-### Recognition results (faster-whisper small, int8, laptop CPU)
-
-Test set: 1 speaker (s01), 20 recordings. The hint contains the 20 expected phrases (closed vocabulary).
-
-
-
-| Setting | Correct |
-
+| File | What it does |
 |---|---|
+| `alerts.py`, `reasons.py`, `first_run_phrases.py` | all fixed sentences (Arabic, English) |
+| `generate_alerts.py`, `generate_alerts_piper.py`, `generate_earcons.py` | make the audio files |
+| `audio_out.py` | stereo playback, earcons |
+| `output_manager.py` | priorities, interrupts |
+| `grammar.py` | command phrases and matching |
+| `commands.py` | what each command does |
+| `first_run.py` | first run guided by voice |
+| `record_samples.py`, `import_volunteer.py` | collect Egyptian Arabic samples (with consent, speaker ID only) |
+| `INTERFACE.md` | what this module needs from the other modules |
 
-| no hint | 0 / 20 |
+Voice recordings of volunteers are **not** in git (`voice/data/` is ignored). They are used only for this project.
 
-| hint | 13 / 20 |
+## What I need from the team
 
-| hint + VAD | 14 / 20 (70%) |
-
-
-
-With added noise (hint + VAD): clean 14/20, 20 dB 14/20, 10 dB 10/20, 5 dB 10/20.
-
-Average time per 5 s recording: about 2 to 4 s on the laptop.
-
-
-
-### Limits
-
-- Noise is synthetic white noise, not recorded street noise.
-
-- One speaker and 20 phrases only, so the numbers are rough. The target of 90% (R14) is not reached yet; the fixed command grammar is planned for week 4.
-
-- Timing was measured on the laptop, not on the Raspberry Pi.
-
-- Stereo was tested on laptop headphones only, not on the USB sound card and wired headphones.
-
-
-
-## Week 2 - Egyptian Arabic voice samples
-
-- Script: `record_samples.py` records a fixed list of 20 phrases (commands, help, navigation, and longer sentences) with a consent check, a speaker ID (no real names), and a `metadata.csv` file.
-
-- Collected so far: 1 speaker (s01), 20 recordings, 5 seconds each, 16 kHz mono.
-
-- Status: first speaker only. More volunteers will be recorded to make the set more varied (gender, age, accent).
-
-- Audio files are not in the repo (excluded in `.gitignore`); they are shared separately.
-
-- Next: use these samples in week 4 to measure and tune recognition for Egyptian accents.
+1. Final reason codes (one sentence is written for each).
+2. The CPU percentage I can use on the Pi.
+3. The first run script with the hotspot steps.
+4. Access to a Raspberry Pi for one measurement session.
+5. Merge of the open pull requests.
