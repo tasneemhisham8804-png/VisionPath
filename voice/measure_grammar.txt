@@ -1,0 +1,64 @@
+start_1 | expected: ابدأ | heard:  ابدأ | matched: start_1
+start_2 | expected: ابتدي | heard:  ابتدي | matched: start_2
+start_3 | expected: يلا بينا | heard:  اللبينة | matched: None
+stop_1 | expected: وقف | heard:  وقف | matched: stop_1
+stop_2 | expected: قف | heard:  اف | matched: None
+stop_3 | expected: بس كده | heard:  بس كده | matched: stop_3
+repeat_1 | expected: كرر | heard:  حسنًا | matched: None
+repeat_2 | expected: عيد تاني | heard:  عيد تاني | matched: repeat_2
+repeat_3 | expected: قول تاني | heard:  قول تاني | matched: repeat_3
+help_1 | expected: ساعدني | heard:  ساعدني | matched: help_1
+help_2 | expected: اتصل بالإسعاف | heard:  لف شمال، اتصل بالإسعاف | matched: help_2
+help_3 | expected: أنا وقعت | heard:  أنا وقع | matched: help_3
+nav_1 | expected: لف يمين | heard:  لف يمين | matched: nav_1
+nav_2 | expected: لف شمال | heard:  لف شمال | matched: nav_2
+nav_3 | expected: امشي على طول | heard:  انشي على طول | matched: nav_3
+nav_4 | expected: فين الباب | heard:  فين الباب | matched: nav_4
+start_1 | expected: ابدأ | heard:  ابدأ | matched: start_1
+start_2 | expected: ابتدي | heard:  ابتدي | matched: start_2
+start_3 | expected: يلا بينا | heard:  يلا بينا | matched: start_3
+stop_1 | expected: وقف | heard:  وقف | matched: stop_1
+stop_2 | expected: قف | heard:  قف | matched: stop_2
+stop_3 | expected: بس كده | heard:  بس كده | matched: stop_3
+repeat_1 | expected: كرر | heard:  كرر | matched: repeat_1
+repeat_2 | expected: عيد تاني | heard:  اي تاني | matched: repeat_2
+repeat_3 | expected: قول تاني | heard:  والتاني | matched: repeat_3
+help_1 | expected: ساعدني | heard:  ساعدني | matched: help_1
+help_2 | expected: اتصل بالإسعاف | heard:  اتصل بالإسعاف | matched: help_2
+help_3 | expected: أنا وقعت | heard:  انا وقعت | matched: help_3
+nav_1 | expected: لف يمين | heard:  لف يمين | matched: nav_1
+nav_2 | expected: لف شمال | heard:  لف شمال | matched: nav_2
+nav_3 | expected: امشي على طول | heard:  امشي على طول | matched: nav_3
+nav_4 | expected: فين الباب | heard:  فين الباب | matched: nav_4
+start_1 | expected: ابدأ | heard:  ابتد | matched: start_2
+start_2 | expected: ابتدي | heard:  ابتدي | matched: start_2
+start_3 | expected: يلا بينا | heard:  يلا بينا | matched: start_3
+stop_1 | expected: وقف | heard:  وقف، ستب | matched: stop_1
+stop_2 | expected: قف | heard:  قف | matched: stop_2
+stop_3 | expected: بس كده | heard:  بس كده | matched: stop_3
+repeat_1 | expected: كرر | heard:  كرر | matched: repeat_1
+repeat_2 | expected: عيد تاني | heard:  عيد تاني | matched: repeat_2
+repeat_3 | expected: قول تاني | heard:  ألتاني | matched: repeat_3
+help_1 | expected: ساعدني | heard:  ساعدني | matched: help_1
+help_2 | expected: اتصل بالإسعاف | heard:  اتصل بالإسعاف | matched: help_2
+help_3 | expected: أنا وقعت | heard:  أنا وقعت | matched: help_3
+nav_1 | expected: لف يمين | heard:  لف يمين | matched: nav_1
+nav_2 | expected: لف شمال | heard:  لف شمال | matched: nav_2
+nav_3 | expected: امشي على طول | heard:  امشي على طول | matched: nav_3
+nav_4 | expected: فين الباب | heard:  فين الباب | matched: nav_4
+start_1 | expected: ابدأ | heard:  ابدأ | matched: start_1
+start_2 | expected: ابتدي | heard:  ابتدي | matched: start_2
+start_3 | expected: يلا بينا | heard:  يلا بينا | matched: start_3
+stop_1 | expected: وقف | heard:  وقف | matched: stop_1
+stop_2 | expected: قف | heard:  كس | matched: None
+stop_3 | expected: بس كده | heard:  بس كده، احببوا الله يا عمي برض | matched: stop_3
+repeat_1 | expected: كرر | heard:  كرر | matched: repeat_1
+repeat_2 | expected: عيد تاني | heard:  عيد تاني | matched: repeat_2
+repeat_3 | expected: قول تاني | heard:  ألتاني | matched: repeat_3
+help_1 | expected: ساعدني | heard:  ساعدني | matched: help_1
+help_2 | expected: اتصل بالإسعاف | heard:  اتصل بالإسعاف | matched: help_2
+help_3 | expected: أنا وقعت | heard:  انا وقعت | matched: help_3
+nav_1 | expected: لف يمين | heard:  لف يمين | matched: nav_1
+nav_2 | expected: لف شمال | heard:  لف شمال | matched: nav_2
+nav_3 | expected: امشي على طول | heard:  امشي على طول | matched: nav_3
+nav_4 | expected: فين الباب | heard:  فين الباب | matched: nav_4
