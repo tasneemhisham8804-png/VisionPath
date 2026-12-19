@@ -11,6 +11,10 @@ WHY_IDS = [a[0] for a in ALERTS]   # ids that have an audio file
 
 CONFIRM_SECONDS = 8   # how long we wait for "yes" or "no"
 
+# commands that cancel an alarm or call for help need a very clear match
+STRICT_INTENTS = ("im_ok", "yes", "call_ambulance")
+STRICT_SCORE = 0.85
+
 
 class CommandHandler:
     def __init__(self, manager, lang="ar", on_cancel_fall=None,
@@ -48,6 +52,9 @@ class CommandHandler:
         self.check_timeout()
         result = grammar.match(heard)
         intent = result[1] if result else None
+        # a doubtful match of an important command counts as "not understood"
+        if intent in STRICT_INTENTS and result[2] < STRICT_SCORE:
+            intent = None
 
         # we asked "call an ambulance? yes or no": only yes continues, everything else cancels
         if self.waiting_confirm_until:

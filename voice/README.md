@@ -105,6 +105,7 @@ Alerts are made once as files, so the device only plays files at run time.
 - gTTS needs internet **once**, to make the files. After that nothing needs internet.
 - Short earcons were not heard on my laptop sound device until I kept the output stream open with a very quiet noise. This is done in `audio_out.py`.
 - The ambulance question can be answered by the wrong word if Whisper mishears. The call needs a clear "yes" ("نعم" or "أيوه"), and anything else cancels.
+- Seen in testing: the question "هل أنت بخير؟" was accepted as "أنا بخير" (similarity 0.75) and cancelled a fall alarm. Fixed: "I'm OK", "yes" and the ambulance command now need a match of 0.85 or more, otherwise the answer is "not understood" (`test_strict.py`). On my recordings the rule rejected 0 of 4 ambulance matches. "I'm OK" and "yes" are not in the recorded set, so the rule was not measured on real recordings of them. This fixes one case found by chance. It is not a measurement of false accepts.
 
 ## How to run
 
